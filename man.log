@@ -1,0 +1,30 @@
+note: Running TeX ...
+warning: reproduce6_manual.tex:50: Underfull \hbox (badness 10000) in paragraph at lines 47--50
+warning: reproduce6_manual.tex:50: Underfull \hbox (badness 10000) in paragraph at lines 47--50
+warning: reproduce6_manual.tex:54: Underfull \hbox (badness 5431) in paragraph at lines 54--54
+warning: reproduce6_manual.tex:71: Underfull \hbox (badness 1297) in paragraph at lines 69--71
+warning: reproduce6_manual.tex:95: Underfull \hbox (badness 10000) in paragraph at lines 95--95
+warning: reproduce6_manual.tex:113: Underfull \hbox (badness 6592) in paragraph at lines 113--113
+warning: reproduce6_manual.tex:119: Overfull \hbox (9.14174pt too wide) in paragraph at lines 119--119
+warning: reproduce6_manual.tex:234: Underfull \hbox (badness 6268) in paragraph at lines 230--234
+warning: reproduce6_manual.tex:246: Underfull \hbox (badness 2818) in paragraph at lines 245--246
+warning: reproduce6_manual.tex:318: Overfull \hbox (7.56674pt too wide) in paragraph at lines 318--318
+warning: reproduce6_manual.tex:319: Overfull \hbox (7.56674pt too wide) in paragraph at lines 319--319
+warning: reproduce6_manual.tex:404: Underfull \hbox (badness 10000) in paragraph at lines 404--404
+note: Rerunning TeX because "reproduce6_manual.aux" changed ...
+warning: reproduce6_manual.tex:50: Underfull \hbox (badness 10000) in paragraph at lines 47--50
+warning: reproduce6_manual.tex:50: Underfull \hbox (badness 10000) in paragraph at lines 47--50
+warning: reproduce6_manual.tex:54: Underfull \hbox (badness 5431) in paragraph at lines 54--54
+warning: reproduce6_manual.tex:71: Underfull \hbox (badness 1297) in paragraph at lines 69--71
+warning: reproduce6_manual.tex:95: Underfull \hbox (badness 10000) in paragraph at lines 95--95
+warning: reproduce6_manual.tex:113: Underfull \hbox (badness 6592) in paragraph at lines 113--113
+warning: reproduce6_manual.tex:119: Overfull \hbox (9.14174pt too wide) in paragraph at lines 119--119
+warning: reproduce6_manual.tex:234: Underfull \hbox (badness 6268) in paragraph at lines 230--234
+warning: reproduce6_manual.tex:246: Underfull \hbox (badness 2818) in paragraph at lines 245--246
+warning: reproduce6_manual.tex:318: Overfull \hbox (7.56674pt too wide) in paragraph at lines 318--318
+warning: reproduce6_manual.tex:319: Overfull \hbox (7.56674pt too wide) in paragraph at lines 319--319
+warning: reproduce6_manual.tex:404: Underfull \hbox (badness 10000) in paragraph at lines 404--404
+warning: warnings were issued by the TeX engine; use --print and/or --keep-logs for details.
+note: Running xdvipdfmx ...
+note: Writing `reproduce6_manual.pdf` (151.720703125 KiB)
+note: Skipped writing 3 intermediate files (use --keep-intermediates to keep them)

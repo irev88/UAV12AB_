@@ -1,0 +1,1117 @@
+{
+ "init": {
+  "A": 3,
+  "B": 2,
+  "C": 2
+ },
+ "fleet": 7,
+ "n_loaded": 96,
+ "n_empty": 0,
+ "drones": [
+  {
+   "drone": 1,
+   "start": "A",
+   "n_loaded": 12,
+   "flights": [
+    {
+     "o": "A",
+     "d": "B",
+     "p": 10,
+     "dep": 480,
+     "arr": 4080,
+     "ready": 4095,
+     "deadline": 7200,
+     "sid": 0,
+     "release": 0
+    },
+    {
+     "o": "B",
+     "d": "C",
+     "p": 8,
+     "dep": 4320,
+     "arr": 6892,
+     "ready": 6907,
+     "deadline": 7200,
+     "sid": 3,
+     "release": 0
+    },
+    {
+     "o": "C",
+     "d": "B",
+     "p": 10,
+     "dep": 7200,
+     "arr": 9900,
+     "ready": 9915,
+     "deadline": 14400,
+     "sid": 22,
+     "release": 7200
+    },
+    {
+     "o": "B",
+     "d": "C",
+     "p": 7,
+     "dep": 9960,
+     "arr": 12453,
+     "ready": 12468,
+     "deadline": 14400,
+     "sid": 19,
+     "release": 7200
+    },
+    {
+     "o": "C",
+     "d": "B",
+     "p": 4,
+     "dep": 12600,
+     "arr": 14850,
+     "ready": 14865,
+     "deadline": 18000,
+     "sid": 33,
+     "release": 10800
+    },
+    {
+     "o": "B",
+     "d": "C",
+     "p": 8,
+     "dep": 14940,
+     "arr": 17512,
+     "ready": 17527,
+     "deadline": 18000,
+     "sid": 27,
+     "release": 10800
+    },
+    {
+     "o": "C",
+     "d": "A",
+     "p": 5,
+     "dep": 17700,
+     "arr": 18953,
+     "ready": 18968,
+     "deadline": 21600,
+     "sid": 41,
+     "release": 14400
+    },
+    {
+     "o": "A",
+     "d": "B",
+     "p": 7,
+     "dep": 19380,
+     "arr": 22704,
+     "ready": 22719,
+     "deadline": 25200,
+     "sid": 48,
+     "release": 18000
+    },
+    {
+     "o": "B",
+     "d": "A",
+     "p": 5,
+     "dep": 23220,
+     "arr": 26351,
+     "ready": 26366,
+     "deadline": 28800,
+     "sid": 63,
+     "release": 21600
+    },
+    {
+     "o": "A",
+     "d": "B",
+     "p": 10,
+     "dep": 26580,
+     "arr": 30180,
+     "ready": 30195,
+     "deadline": 32400,
+     "sid": 64,
+     "release": 25200
+    },
+    {
+     "o": "B",
+     "d": "A",
+     "p": 8,
+     "dep": 30660,
+     "arr": 34089,
+     "ready": 34104,
+     "deadline": 36000,
+     "sid": 85,
+     "release": 28800
+    },
+    {
+     "o": "A",
+     "d": "C",
+     "p": 10,
+     "dep": 34560,
+     "arr": 36000,
+     "ready": 36015,
+     "deadline": 36000,
+     "sid": 81,
+     "release": 28800
+    }
+   ]
+  },
+  {
+   "drone": 2,
+   "start": "A",
+   "n_loaded": 14,
+   "flights": [
+    {
+     "o": "A",
+     "d": "B",
+     "p": 10,
+     "dep": 2880,
+     "arr": 6480,
+     "ready": 6495,
+     "deadline": 7200,
+     "sid": 1,
+     "release": 0
+    },
+    {
+     "o": "B",
+     "d": "A",
+     "p": 10,
+     "dep": 7200,
+     "arr": 10800,
+     "ready": 10815,
+     "deadline": 14400,
+     "sid": 24,
+     "release": 7200
+    },
+    {
+     "o": "A",
+     "d": "B",
+     "p": 9,
+     "dep": 10860,
+     "arr": 14373,
+     "ready": 14388,
+     "deadline": 18000,
+     "sid": 26,
+     "release": 10800
+    },
+    {
+     "o": "B",
+     "d": "A",
+     "p": 4,
+     "dep": 14400,
+     "arr": 17400,
+     "ready": 17415,
+     "deadline": 21600,
+     "sid": 47,
+     "release": 14400
+    },
+    {
+     "o": "A",
+     "d": "C",
+     "p": 10,
+     "dep": 17460,
+     "arr": 18900,
+     "ready": 18915,
+     "deadline": 21600,
+     "sid": 42,
+     "release": 14400
+    },
+    {
+     "o": "C",
+     "d": "A",
+     "p": 9,
+     "dep": 18960,
+     "arr": 20365,
+     "ready": 20380,
+     "deadline": 25200,
+     "sid": 50,
+     "release": 18000
+    },
+    {
+     "o": "A",
+     "d": "C",
+     "p": 3,
+     "dep": 20400,
+     "arr": 21588,
+     "ready": 21603,
+     "deadline": 21600,
+     "sid": 43,
+     "release": 14400
+    },
+    {
+     "o": "C",
+     "d": "A",
+     "p": 3,
+     "dep": 22260,
+     "arr": 23448,
+     "ready": 23463,
+     "deadline": 28800,
+     "sid": 59,
+     "release": 21600
+    },
+    {
+     "o": "A",
+     "d": "C",
+     "p": 1,
+     "dep": 24000,
+     "arr": 25164,
+     "ready": 25179,
+     "deadline": 25200,
+     "sid": 51,
+     "release": 18000
+    },
+    {
+     "o": "C",
+     "d": "B",
+     "p": 10,
+     "dep": 25200,
+     "arr": 27900,
+     "ready": 27915,
+     "deadline": 32400,
+     "sid": 71,
+     "release": 25200
+    },
+    {
+     "o": "B",
+     "d": "C",
+     "p": 10,
+     "dep": 28080,
+     "arr": 30780,
+     "ready": 30795,
+     "deadline": 32400,
+     "sid": 66,
+     "release": 25200
+    },
+    {
+     "o": "C",
+     "d": "B",
+     "p": 7,
+     "dep": 30840,
+     "arr": 33333,
+     "ready": 33348,
+     "deadline": 36000,
+     "sid": 84,
+     "release": 28800
+    },
+    {
+     "o": "B",
+     "d": "C",
+     "p": 5,
+     "dep": 33420,
+     "arr": 35768,
+     "ready": 35783,
+     "deadline": 36000,
+     "sid": 78,
+     "release": 28800
+    },
+    {
+     "o": "C",
+     "d": "B",
+     "p": 9,
+     "dep": 36000,
+     "arr": 38635,
+     "ready": 38650,
+     "deadline": 39600,
+     "sid": 93,
+     "release": 32400
+    }
+   ]
+  },
+  {
+   "drone": 3,
+   "start": "A",
+   "n_loaded": 14,
+   "flights": [
+    {
+     "o": "A",
+     "d": "C",
+     "p": 5,
+     "dep": 1560,
+     "arr": 2813,
+     "ready": 2828,
+     "deadline": 7200,
+     "sid": 5,
+     "release": 0
+    },
+    {
+     "o": "C",
+     "d": "B",
+     "p": 8,
+     "dep": 3600,
+     "arr": 6172,
+     "ready": 6187,
+     "deadline": 10800,
+     "sid": 14,
+     "release": 3600
+    },
+    {
+     "o": "B",
+     "d": "C",
+     "p": 3,
+     "dep": 6240,
+     "arr": 8467,
+     "ready": 8482,
+     "deadline": 10800,
+     "sid": 11,
+     "release": 3600
+    },
+    {
+     "o": "C",
+     "d": "A",
+     "p": 3,
+     "dep": 8520,
+     "arr": 9708,
+     "ready": 9723,
+     "deadline": 14400,
+     "sid": 20,
+     "release": 7200
+    },
+    {
+     "o": "A",
+     "d": "B",
+     "p": 10,
+     "dep": 9780,
+     "arr": 13380,
+     "ready": 13395,
+     "deadline": 14400,
+     "sid": 16,
+     "release": 7200
+    },
+    {
+     "o": "B",
+     "d": "A",
+     "p": 5,
+     "dep": 13500,
+     "arr": 16631,
+     "ready": 16646,
+     "deadline": 18000,
+     "sid": 35,
+     "release": 10800
+    },
+    {
+     "o": "A",
+     "d": "B",
+     "p": 10,
+     "dep": 16740,
+     "arr": 20340,
+     "ready": 20355,
+     "deadline": 21600,
+     "sid": 37,
+     "release": 14400
+    },
+    {
+     "o": "B",
+     "d": "C",
+     "p": 6,
+     "dep": 20460,
+     "arr": 22878,
+     "ready": 22893,
+     "deadline": 25200,
+     "sid": 49,
+     "release": 18000
+    },
+    {
+     "o": "C",
+     "d": "B",
+     "p": 3,
+     "dep": 22920,
+     "arr": 25147,
+     "ready": 25162,
+     "deadline": 25200,
+     "sid": 53,
+     "release": 18000
+    },
+    {
+     "o": "B",
+     "d": "A",
+     "p": 8,
+     "dep": 25200,
+     "arr": 28629,
+     "ready": 28644,
+     "deadline": 32400,
+     "sid": 74,
+     "release": 25200
+    },
+    {
+     "o": "A",
+     "d": "B",
+     "p": 7,
+     "dep": 28740,
+     "arr": 32064,
+     "ready": 32079,
+     "deadline": 32400,
+     "sid": 65,
+     "release": 25200
+    },
+    {
+     "o": "B",
+     "d": "C",
+     "p": 10,
+     "dep": 32340,
+     "arr": 35040,
+     "ready": 35055,
+     "deadline": 36000,
+     "sid": 77,
+     "release": 28800
+    },
+    {
+     "o": "C",
+     "d": "A",
+     "p": 10,
+     "dep": 35160,
+     "arr": 36600,
+     "ready": 36615,
+     "deadline": 39600,
+     "sid": 89,
+     "release": 32400
+    },
+    {
+     "o": "A",
+     "d": "C",
+     "p": 10,
+     "dep": 37260,
+     "arr": 38700,
+     "ready": 38715,
+     "deadline": 39600,
+     "sid": 91,
+     "release": 32400
+    }
+   ]
+  },
+  {
+   "drone": 4,
+   "start": "B",
+   "n_loaded": 15,
+   "flights": [
+    {
+     "o": "B",
+     "d": "A",
+     "p": 8,
+     "dep": 180,
+     "arr": 3609,
+     "ready": 3624,
+     "deadline": 7200,
+     "sid": 7,
+     "release": 0
+    },
+    {
+     "o": "A",
+     "d": "B",
+     "p": 9,
+     "dep": 4200,
+     "arr": 7713,
+     "ready": 7728,
+     "deadline": 10800,
+     "sid": 9,
+     "release": 3600
+    },
+    {
+     "o": "B",
+     "d": "A",
+     "p": 5,
+     "dep": 7740,
+     "arr": 10871,
+     "ready": 10886,
+     "deadline": 14400,
+     "sid": 25,
+     "release": 7200
+    },
+    {
+     "o": "A",
+     "d": "C",
+     "p": 8,
+     "dep": 10920,
+     "arr": 12292,
+     "ready": 12307,
+     "deadline": 14400,
+     "sid": 21,
+     "release": 7200
+    },
+    {
+     "o": "C",
+     "d": "A",
+     "p": 1,
+     "dep": 12360,
+     "arr": 13524,
+     "ready": 13539,
+     "deadline": 18000,
+     "sid": 29,
+     "release": 10800
+    },
+    {
+     "o": "A",
+     "d": "C",
+     "p": 2,
+     "dep": 13620,
+     "arr": 14796,
+     "ready": 14811,
+     "deadline": 18000,
+     "sid": 31,
+     "release": 10800
+    },
+    {
+     "o": "C",
+     "d": "B",
+     "p": 10,
+     "dep": 14820,
+     "arr": 17520,
+     "ready": 17535,
+     "deadline": 21600,
+     "sid": 44,
+     "release": 14400
+    },
+    {
+     "o": "B",
+     "d": "A",
+     "p": 10,
+     "dep": 17820,
+     "arr": 21420,
+     "ready": 21435,
+     "deadline": 21600,
+     "sid": 46,
+     "release": 14400
+    },
+    {
+     "o": "A",
+     "d": "C",
+     "p": 4,
+     "dep": 21960,
+     "arr": 23160,
+     "ready": 23175,
+     "deadline": 28800,
+     "sid": 60,
+     "release": 21600
+    },
+    {
+     "o": "C",
+     "d": "B",
+     "p": 6,
+     "dep": 24360,
+     "arr": 26778,
+     "ready": 26793,
+     "deadline": 28800,
+     "sid": 61,
+     "release": 21600
+    },
+    {
+     "o": "B",
+     "d": "A",
+     "p": 10,
+     "dep": 27120,
+     "arr": 30720,
+     "ready": 30735,
+     "deadline": 32400,
+     "sid": 73,
+     "release": 25200
+    },
+    {
+     "o": "A",
+     "d": "C",
+     "p": 10,
+     "dep": 30900,
+     "arr": 32340,
+     "ready": 32355,
+     "deadline": 32400,
+     "sid": 69,
+     "release": 25200
+    },
+    {
+     "o": "C",
+     "d": "A",
+     "p": 2,
+     "dep": 32400,
+     "arr": 33576,
+     "ready": 33591,
+     "deadline": 39600,
+     "sid": 90,
+     "release": 32400
+    },
+    {
+     "o": "A",
+     "d": "B",
+     "p": 9,
+     "dep": 33600,
+     "arr": 37113,
+     "ready": 37128,
+     "deadline": 39600,
+     "sid": 86,
+     "release": 32400
+    },
+    {
+     "o": "B",
+     "d": "C",
+     "p": 3,
+     "dep": 37260,
+     "arr": 39487,
+     "ready": 39502,
+     "deadline": 39600,
+     "sid": 88,
+     "release": 32400
+    }
+   ]
+  },
+  {
+   "drone": 5,
+   "start": "B",
+   "n_loaded": 14,
+   "flights": [
+    {
+     "o": "B",
+     "d": "C",
+     "p": 10,
+     "dep": 2040,
+     "arr": 4740,
+     "ready": 4755,
+     "deadline": 7200,
+     "sid": 2,
+     "release": 0
+    },
+    {
+     "o": "C",
+     "d": "A",
+     "p": 3,
+     "dep": 4860,
+     "arr": 6048,
+     "ready": 6063,
+     "deadline": 10800,
+     "sid": 12,
+     "release": 3600
+    },
+    {
+     "o": "A",
+     "d": "C",
+     "p": 5,
+     "dep": 6240,
+     "arr": 7493,
+     "ready": 7508,
+     "deadline": 10800,
+     "sid": 13,
+     "release": 3600
+    },
+    {
+     "o": "C",
+     "d": "B",
+     "p": 2,
+     "dep": 7560,
+     "arr": 9765,
+     "ready": 9780,
+     "deadline": 14400,
+     "sid": 23,
+     "release": 7200
+    },
+    {
+     "o": "B",
+     "d": "C",
+     "p": 10,
+     "dep": 10380,
+     "arr": 13080,
+     "ready": 13095,
+     "deadline": 14400,
+     "sid": 18,
+     "release": 7200
+    },
+    {
+     "o": "C",
+     "d": "B",
+     "p": 10,
+     "dep": 13560,
+     "arr": 16260,
+     "ready": 16275,
+     "deadline": 18000,
+     "sid": 32,
+     "release": 10800
+    },
+    {
+     "o": "B",
+     "d": "C",
+     "p": 10,
+     "dep": 16380,
+     "arr": 19080,
+     "ready": 19095,
+     "deadline": 21600,
+     "sid": 38,
+     "release": 14400
+    },
+    {
+     "o": "C",
+     "d": "B",
+     "p": 10,
+     "dep": 19200,
+     "arr": 21900,
+     "ready": 21915,
+     "deadline": 25200,
+     "sid": 52,
+     "release": 18000
+    },
+    {
+     "o": "B",
+     "d": "C",
+     "p": 8,
+     "dep": 22200,
+     "arr": 24772,
+     "ready": 24787,
+     "deadline": 28800,
+     "sid": 58,
+     "release": 21600
+    },
+    {
+     "o": "C",
+     "d": "B",
+     "p": 7,
+     "dep": 25740,
+     "arr": 28233,
+     "ready": 28248,
+     "deadline": 32400,
+     "sid": 72,
+     "release": 25200
+    },
+    {
+     "o": "B",
+     "d": "C",
+     "p": 6,
+     "dep": 28260,
+     "arr": 30678,
+     "ready": 30693,
+     "deadline": 32400,
+     "sid": 67,
+     "release": 25200
+    },
+    {
+     "o": "C",
+     "d": "A",
+     "p": 10,
+     "dep": 30780,
+     "arr": 32220,
+     "ready": 32235,
+     "deadline": 36000,
+     "sid": 79,
+     "release": 28800
+    },
+    {
+     "o": "A",
+     "d": "B",
+     "p": 6,
+     "dep": 32280,
+     "arr": 35504,
+     "ready": 35519,
+     "deadline": 36000,
+     "sid": 76,
+     "release": 28800
+    },
+    {
+     "o": "B",
+     "d": "C",
+     "p": 10,
+     "dep": 35640,
+     "arr": 38340,
+     "ready": 38355,
+     "deadline": 39600,
+     "sid": 87,
+     "release": 32400
+    }
+   ]
+  },
+  {
+   "drone": 6,
+   "start": "C",
+   "n_loaded": 14,
+   "flights": [
+    {
+     "o": "C",
+     "d": "A",
+     "p": 2,
+     "dep": 1860,
+     "arr": 3036,
+     "ready": 3051,
+     "deadline": 7200,
+     "sid": 4,
+     "release": 0
+    },
+    {
+     "o": "A",
+     "d": "B",
+     "p": 10,
+     "dep": 4380,
+     "arr": 7980,
+     "ready": 7995,
+     "deadline": 10800,
+     "sid": 8,
+     "release": 3600
+    },
+    {
+     "o": "B",
+     "d": "C",
+     "p": 10,
+     "dep": 8040,
+     "arr": 10740,
+     "ready": 10755,
+     "deadline": 10800,
+     "sid": 10,
+     "release": 3600
+    },
+    {
+     "o": "C",
+     "d": "A",
+     "p": 10,
+     "dep": 10980,
+     "arr": 12420,
+     "ready": 12435,
+     "deadline": 18000,
+     "sid": 28,
+     "release": 10800
+    },
+    {
+     "o": "A",
+     "d": "C",
+     "p": 10,
+     "dep": 12900,
+     "arr": 14340,
+     "ready": 14355,
+     "deadline": 18000,
+     "sid": 30,
+     "release": 10800
+    },
+    {
+     "o": "C",
+     "d": "B",
+     "p": 7,
+     "dep": 14520,
+     "arr": 17013,
+     "ready": 17028,
+     "deadline": 21600,
+     "sid": 45,
+     "release": 14400
+    },
+    {
+     "o": "B",
+     "d": "C",
+     "p": 8,
+     "dep": 17040,
+     "arr": 19612,
+     "ready": 19627,
+     "deadline": 21600,
+     "sid": 39,
+     "release": 14400
+    },
+    {
+     "o": "C",
+     "d": "A",
+     "p": 10,
+     "dep": 19740,
+     "arr": 21180,
+     "ready": 21195,
+     "deadline": 21600,
+     "sid": 40,
+     "release": 14400
+    },
+    {
+     "o": "A",
+     "d": "B",
+     "p": 6,
+     "dep": 21600,
+     "arr": 24824,
+     "ready": 24839,
+     "deadline": 28800,
+     "sid": 56,
+     "release": 21600
+    },
+    {
+     "o": "B",
+     "d": "A",
+     "p": 10,
+     "dep": 24840,
+     "arr": 28440,
+     "ready": 28455,
+     "deadline": 28800,
+     "sid": 62,
+     "release": 21600
+    },
+    {
+     "o": "A",
+     "d": "C",
+     "p": 3,
+     "dep": 28500,
+     "arr": 29688,
+     "ready": 29703,
+     "deadline": 32400,
+     "sid": 70,
+     "release": 25200
+    },
+    {
+     "o": "C",
+     "d": "A",
+     "p": 7,
+     "dep": 29940,
+     "arr": 31270,
+     "ready": 31285,
+     "deadline": 32400,
+     "sid": 68,
+     "release": 25200
+    },
+    {
+     "o": "A",
+     "d": "B",
+     "p": 10,
+     "dep": 31680,
+     "arr": 35280,
+     "ready": 35295,
+     "deadline": 36000,
+     "sid": 75,
+     "release": 28800
+    },
+    {
+     "o": "B",
+     "d": "A",
+     "p": 5,
+     "dep": 35400,
+     "arr": 38531,
+     "ready": 38546,
+     "deadline": 39600,
+     "sid": 95,
+     "release": 32400
+    }
+   ]
+  },
+  {
+   "drone": 7,
+   "start": "C",
+   "n_loaded": 13,
+   "flights": [
+    {
+     "o": "C",
+     "d": "B",
+     "p": 10,
+     "dep": 60,
+     "arr": 2760,
+     "ready": 2775,
+     "deadline": 7200,
+     "sid": 6,
+     "release": 0
+    },
+    {
+     "o": "B",
+     "d": "A",
+     "p": 6,
+     "dep": 3780,
+     "arr": 7004,
+     "ready": 7019,
+     "deadline": 10800,
+     "sid": 15,
+     "release": 3600
+    },
+    {
+     "o": "A",
+     "d": "B",
+     "p": 9,
+     "dep": 7260,
+     "arr": 10773,
+     "ready": 10788,
+     "deadline": 14400,
+     "sid": 17,
+     "release": 7200
+    },
+    {
+     "o": "B",
+     "d": "A",
+     "p": 10,
+     "dep": 10860,
+     "arr": 14460,
+     "ready": 14475,
+     "deadline": 18000,
+     "sid": 34,
+     "release": 10800
+    },
+    {
+     "o": "A",
+     "d": "B",
+     "p": 10,
+     "dep": 14940,
+     "arr": 18540,
+     "ready": 18555,
+     "deadline": 21600,
+     "sid": 36,
+     "release": 14400
+    },
+    {
+     "o": "B",
+     "d": "A",
+     "p": 8,
+     "dep": 18600,
+     "arr": 22029,
+     "ready": 22044,
+     "deadline": 25200,
+     "sid": 54,
+     "release": 18000
+    },
+    {
+     "o": "A",
+     "d": "B",
+     "p": 10,
+     "dep": 22260,
+     "arr": 25860,
+     "ready": 25875,
+     "deadline": 28800,
+     "sid": 55,
+     "release": 21600
+    },
+    {
+     "o": "B",
+     "d": "C",
+     "p": 10,
+     "dep": 25980,
+     "arr": 28680,
+     "ready": 28695,
+     "deadline": 28800,
+     "sid": 57,
+     "release": 21600
+    },
+    {
+     "o": "C",
+     "d": "A",
+     "p": 1,
+     "dep": 28920,
+     "arr": 30084,
+     "ready": 30099,
+     "deadline": 36000,
+     "sid": 80,
+     "release": 28800
+    },
+    {
+     "o": "A",
+     "d": "C",
+     "p": 2,
+     "dep": 30120,
+     "arr": 31296,
+     "ready": 31311,
+     "deadline": 36000,
+     "sid": 82,
+     "release": 28800
+    },
+    {
+     "o": "C",
+     "d": "B",
+     "p": 10,
+     "dep": 31320,
+     "arr": 34020,
+     "ready": 34035,
+     "deadline": 36000,
+     "sid": 83,
+     "release": 28800
+    },
+    {
+     "o": "B",
+     "d": "A",
+     "p": 10,
+     "dep": 34080,
+     "arr": 37680,
+     "ready": 37695,
+     "deadline": 39600,
+     "sid": 94,
+     "release": 32400
+    },
+    {
+     "o": "A",
+     "d": "C",
+     "p": 1,
+     "dep": 37920,
+     "arr": 39084,
+     "ready": 39099,
+     "deadline": 39600,
+     "sid": 92,
+     "release": 32400
+    }
+   ]
+  }
+ ]
+}

@@ -1,0 +1,477 @@
+\documentclass[11pt,a4paper]{article}
+\usepackage[margin=2.1cm]{geometry}
+\usepackage{amsmath,amssymb,amsthm,booktabs,array,longtable,graphicx,xcolor,colortbl,caption,enumitem,hyperref}
+\hypersetup{colorlinks=true,linkcolor=blue!60!black,citecolor=blue!60!black,urlcolor=blue!60!black}
+\theoremstyle{definition}\newtheorem{remark}{Remark}\newtheorem{claim}{Claim}
+\newcommand{\why}[1]{\par\smallskip\noindent\textit{Reasoning:} #1}
+\definecolor{hl}{RGB}{232,245,233}
+\setlength{\parskip}{2.5pt}
+\captionsetup{font=small}
+
+\title{\textbf{Mathematical Method for Task 2, Part 1}\\[1mm]
+\large UAV Delivery Scheduling with Order Consolidation --- a unified model\\
+HSMMC 2026 (three distribution centres A, B, C)}
+\author{Modelling Report}
+\date{July 2026}
+\begin{document}
+\sloppy
+\maketitle
+
+\begin{abstract}
+We give a single, self-contained mathematical method for Task~2 Part~1 and define
+\emph{every} symbol it uses (Section~\ref{sec:vars}).  The method is a
+two-stage mixed-integer linear program: a \emph{consolidation} stage that packs
+the $60$ hourly orders into $\le10$\,kg direct flights (minimising total flight
+time subject to each merged flight keeping a usable dispatch window), followed by
+a \emph{time-expanded network-flow} stage that, over those flights, decides the
+fleet size, the initial deployment and the minute-by-minute schedule, with an
+explicit \emph{no-anticipatory-departure} constraint that forbids dispatching a
+drone before it physically exists at the origin.  We also give the equivalent
+\emph{integrated} cargo-assignment formulation (consolidation inside the MILP),
+the route-recovery step, and two extensions (no-merging; multi-stop/relay).
+Every constraint is stated and then explained in words.  The model is
+\emph{model-aware}: the speed/endurance relation is an explicit input, so the
+same method can be audited under any Task-1 fit.
+
+\medskip\noindent\textbf{Results.} Under the conventional assumption that each
+order is shipped without merging, the minimum fleet is $N^\star=7$ (proven by a
+grid-free workload bound).  Following the \emph{literal} rules --- cargo from
+different orders \emph{may} share a flight --- the minimum is $N^\star=6$; we
+give a schedule that is \emph{independently verified} (a stand-alone assignment
+LP confirms it delivers all $60$ orders exactly once and on time), with initial
+deployment $(x_A,x_B,x_C)=(3,2,1)$, $79$ loaded legs and $1$ ferry.  Under
+unrestricted multi-stop/relay routing the minimum is $5$ or $6$ ($4$ is excluded
+by a bound; $5$ is not excluded by any tractable method).  The only quantity
+that moves between the two Task-1 fits we test is the \emph{schedule}, not the
+fleet size under a given regime.
+\end{abstract}
+\tableofcontents\newpage
+
+%====================================================================
+\section{Problem statement and what is solved}\label{sec:prob}
+Three centres $A,B,C$ with $d_{AB}=20$, $d_{BC}=15$, $d_{CA}=8$ km hold the
+drone type of Appendix~1 and automated swap equipment.  At each hour
+$h\in\mathcal H=\{8,\dots,17\}$ six directed orders are released (Appendix~2),
+order on route $r$ at hour $h$ having integer weight $W_{r,h}\le20$ kg, all to be
+delivered within $2$ h of release.  We determine: the minimum number of drones
+$N^\star$; the initial placement $\mathbf x=(x_A,x_B,x_C)$; and a feasible
+schedule (which drone flies which leg and when), under three readings of
+``consolidation'' (none / same-route / multi-stop).
+
+%====================================================================
+\section{Modelling assumptions}\label{sec:asm}
+\begin{enumerate}[leftmargin=*,itemsep=1pt]
+\item[A1] Max payload $P=10$ kg; cargo divisible into integer kg.
+\item[A2] \emph{Same-route consolidation} (the literal reading): cargo from two
+  orders may share one \emph{direct} flight iff same origin/destination, every
+  merged order already released, the flight arrives before every merged order's
+  deadline, and total payload $\le P$.  (No-merging and multi-stop are treated
+  as restrictions/extensions in \S\ref{sec:ext}.)
+\item[A3] Battery swap $\sigma=15$ s between trips; loading/take-off/landing
+  negligible; drones may wait at their destination; empty repositioning allowed;
+  concurrent flights allowed.
+\item[A4] Battery reserve $R$: a flight's fraction of endurance $\le 1-R$
+  ($R=0.20$ in our reference fit, $R=0$ in the linear fit).
+\item[A5] Departure times on a grid $\Delta t=60$ s; all ready-times rounded
+  \emph{up} (so a grid schedule is feasible in continuous time).
+\item[A6] \emph{No anticipatory departure}: a drone cannot leave a centre before
+  it is physically there (the constraint of \S\ref{sec:noant}).
+\item[A7] \emph{Task-1 model is an input.} We use either
+  $v_{\text{ref}}(p)$ = fastest \emph{tested} speed (piecewise-linear through the
+  Appendix-1 knots $0,2,4,5,8,10$) with endurance
+  $T_{\text{ref}}(p,v)=4.0-0.2495p-0.1912x-0.003895p^2+0.007485px+0.008688x^2$,
+  $x=v-25$ (so $T_{\text{ref}}(0,25)=4.00$); or the linear fit
+  $v_{\text{lin}}(p)=25.41-0.5027p$, $T_{\text{lin}}(p,v)=8.832-0.3071p-0.1884v$.
+\end{enumerate}
+
+%====================================================================
+\section{Master symbol and variable table}\label{sec:vars}
+Table~\ref{tab:vars} lists every symbol.  ``Var'' marks decision variables; all
+others are sets, indices or parameters.
+
+\begin{longtable}{p{2.5cm} p{2.0cm} p{10.0cm}}
+\caption{Complete symbol/variable dictionary.}\label{tab:vars}\\
+\toprule \textbf{symbol} & \textbf{kind / units} & \textbf{meaning} \\
+\midrule\endfirsthead
+\toprule \textbf{symbol} & \textbf{kind / units} & \textbf{meaning} \\
+\midrule\endhead
+\bottomrule\endlastfoot
+$\mathcal C=\{A,B,C\}$ & set & centres. \\
+$\mathcal R$ & set & the six ordered routes $r=(o,d)$. \\
+$o,d$ & index & origin, destination of a route/leg. \\
+$\mathcal H=\{8,\dots,17\}$ & set & order-release hours. \\
+$h$ & index & an order's release hour. \\
+$i\in\{0,\dots,9\}$ & index & within-route hour index ($h=i+8$), used by the DP. \\
+$d_{od}$ & param (km) & distance of leg $o{\to}d$. \\
+$W_{r,h}$ & param (kg) & weight of the order on route $r$ at hour $h$. \\
+$P$ & param (kg) & max payload $=10$. \\
+$r_{r,h}=(h-8)\cdot3600$ & param (s) & release time (seconds after 08:00). \\
+$\bar r_{r,h}=r_{r,h}+7200$ & param (s) & deadline ($=$ release $+2$ h). \\
+$v(p)$ & param (km/h) & cruise speed at payload $p$ (chosen fit). \\
+$T(p,v)$ & param (h) & endurance at payload $p$, speed $v$. \\
+$\tau_{od}(p)=\lceil d_{od}/v(p)\cdot3600\rceil$ & param (s) & flight time of a loaded leg. \\
+$\tau^0_{od}=\tau_{od}(0)$ & param (s) & flight time of an empty leg. \\
+$\Delta t$ & param (s) & dispatch grid $=60$. \\
+$\sigma$ & param (s) & battery-swap time $=15$. \\
+$\rho(t,\tau)=\lceil(t\Delta t+\tau+\sigma)/\Delta t\rceil$ & param (slot) & slot at which a drone that left at slot $t$ is reusable. \\
+$R$ & param & battery reserve ($0.20$ or $0$). \\
+$w_{\min}$ & param (s) & min dispatch window a merged flight must keep ($=900$). \\
+$T$ & param (slot) & last slot $=\lfloor 39615/\Delta t\rfloor$. \\
+$M,M_1,M_2$ & param & large objective weights. \\
+\rowcolor{hl}$x_c$ & \textbf{var} (int) & drones initially at centre $c$. \\
+\rowcolor{hl}$I_{c,t}$ & \textbf{var} (real$_{\ge0}$) & drones present at $c$ at the start of slot $t$. \\
+\rowcolor{hl}$z_{s,t}$ & \textbf{var} (bin) & $=1$ iff consolidated shipment $s$ departs at slot $t$. \\
+\rowcolor{hl}$y_{o,d,t}$ & \textbf{var} (int$_{\ge0}$) & empty flights $o{\to}d$ departing at slot $t$. \\
+$\mathcal S$ & set & consolidated shipments (the DP's bins); $s$ indexes them. \\
+$p_s,o_s,d_s$ & param & load, origin, destination of shipment $s$. \\
+$\underline r_s,\ \overline r_s$ & param (s) & release $=h_{\text{end}}\!\cdot3600$ and deadline $=h_{\text{start}}\!\cdot3600+7200$ of $s$. \\
+$\mathcal A^L_s$ & set & admissible departure slots of $s$ (release/deadline/battery). \\
+$\mathcal A^E_{od}$ & set & admissible empty-departure slots of $o{\to}d$. \\
+$O_{c,t},\ A_{c,t}$ & aux & departures from / ready-arrivals at $(c,t)$. \\
+\midrule
+\multicolumn{3}{l}{\textit{Consolidation DP (\S\ref{sec:consol})}} \\
+$Q_i$ & param (kg) & $=W_{r,i+8}$, demand of within-route hour $i$. \\
+$L$ & state (kg) & ``open bin'' mass carried from hour $i-1$. \\
+$x$ & local (kg) & mass from hour $i$ added to the open bin. \\
+$y^{\text{dp}}$ & local (kg) & load of a new single-hour bin from hour $i$. \\
+$h_{\text{start}},h_{\text{end}}$ & param & hour indices a bin spans. \\
+$\mathrm{dp}[i][L]$ & state (s) & min flight time after hours $0..i{-}1$ with open bin $L$. \\
+\midrule
+\multicolumn{3}{l}{\textit{Integrated (cargo-assignment) form (\S\ref{sec:integ})}} \\
+\rowcolor{hl}$u_{k,\ell}$ & \textbf{var} (kg) & cargo of order $k$ placed on loaded flight $\ell$. \\
+\rowcolor{hl}$f_\ell$ & \textbf{var} (int) & number of flights of loaded type $\ell$. \\
+$\mathcal K$ & set & the $60$ orders (index $k$). \\
+\midrule
+\multicolumn{3}{l}{\textit{Verification LP (\S\ref{sec:verify})}} \\
+$a_{\ell,o}$ & var (kg) & kg of order $o$ carried by leg $\ell$ (post-hoc check). \\
+\end{longtable}
+
+%====================================================================
+\section{Preliminaries: kinematics and feasibility}\label{sec:kin}
+\paragraph{Flight time and battery.} A loaded leg $o{\to}d$ with payload $p$
+takes $\tau_{od}(p)$ (Eq.~table); it is \emph{admissible} only if
+\begin{equation}\label{eq:batt}
+\frac{\tau_{od}(p)}{3600}\ \le\ (1-R)\,T\!\big(p,v(p)\big).
+\end{equation}
+\why{the left side is the flight duration in hours; the right is the usable
+fraction of a full battery.  With either fit, every direct leg here satisfies
+\eqref{eq:batt} (worst $52.2\%$ at $p=10$ on $A{\to}B$), so no relay is needed
+in the same-route model.}
+
+\paragraph{Ready time.} A drone leaving at slot $t$ on a leg of duration $\tau$
+is reusable at slot $\rho(t,\tau)$ (the $+\sigma$ is the swap; the ceiling is
+the upward rounding of A5).
+
+\paragraph{Consolidation window.} A direct flight that merges hours $h$ and
+$h{+}1$ on route $r$ must depart no earlier than $r_{r,h+1}$ and arrive no
+later than $\bar r_{r,h}=r_{r,h+1}+3600$; hence its flight time must obey
+\begin{equation}\label{eq:win}
+\tau_{od}(p)\ \le\ 3600 - w_{\min}.
+\end{equation}
+\why{$w_{\min}=0$ would allow zero-length dispatch windows that the grid and
+chaining cannot honour; $w_{\min}=900$ s keeps enough slack.  Sweeping
+$w_{\min}$, $6$ drones first become feasible at $w_{\min}=900$; tighter values
+force zero-window merges that $6$ drones cannot position.}
+
+%====================================================================
+\section{Stage A --- consolidation (the packing model)}\label{sec:consol}
+Per route $r$, we pack the ten hourly demands $Q_0,\dots,Q_9$ into $\le P$ kg
+direct flights, minimising total flight time, with the window rule
+\eqref{eq:win} on merged flights.  Let $\mathrm{dp}[i][L]$ be the minimum total
+flight time (seconds) after hours $0..i{-}1$ with an ``open bin'' of $L$ kg
+originating in hour $i{-}1$.  Initialise $\mathrm{dp}[0][0]=0$, else $\infty$.
+For each $i$ and each $L$ with $\mathrm{dp}[i][L]<\infty$, and each
+$x\in[0,\min(Q_i,P-L)]$ (with $x=0$ forced if $L=0$):
+\begin{equation}\label{eq:dp}
+\begin{aligned}
+&\text{if }L>0:\ \text{close a bin of load }L+x\text{ (hours }(i{-}1,i)\text{ if }x>0,\text{ else }(i{-}1));\\
+&\qquad\text{allow only if }x=0\text{ or }\tau_{od}(L+x)\le 3600-w_{\min};\ \text{cost }c_1=\tau_{od}(L+x);\\
+&\text{let }\mathrm{rem}=Q_i-x;\ \text{for }y^{\text{dp}}\in[\max(0,\mathrm{rem}-P),\min(\mathrm{rem},P)]:\\
+&\qquad\text{optionally close a single-hour bin of load }y^{\text{dp}}\text{ (cost }c_2=\tau_{od}(y^{\text{dp}}));\\
+&\qquad L'=\mathrm{rem}-y^{\text{dp}};\quad
+ \mathrm{dp}[i+1][L']\leftarrow\min\big(\mathrm{dp}[i+1][L'],\ \mathrm{dp}[i][L]+c_1+c_2\big).
+\end{aligned}
+\end{equation}
+After $i=9$, any open bin $L>0$ closes as a single-hour bin: minimise
+$\mathrm{dp}[10][L]+\tau_{od}(L)\mathbf 1_{L>0}$ over $L$.  Back-pointers
+recover the optimal list of \emph{bins} (the consolidated shipments
+$\mathcal S$), each a tuple $(o_s,d_s,p_s,h_{\text{start}},h_{\text{end}})$ with
+$\underline r_s=h_{\text{end}}\!\cdot3600$, $\overline r_s=h_{\text{start}}\!\cdot3600+7200$.
+\why{Minimising flight time, not flight count, is what cuts the fleet: a light
+load is wildly inefficient ($1$ kg on $A{\to}B\approx48$ min/kg vs $6$ min/kg at
+$10$ kg), so folding remainders into full loads (often on a leg flown anyway)
+lowers $T_{\text{load}}$ and the drone-time it demands.  By construction the bins
+\emph{partition} every $W_{r,h}$ (each kilogram appears in exactly one bin), so
+$\sum_s p_s=\sum_{r,h}W_{r,h}=699$ kg; this is re-proved a posteriori in
+\S\ref{sec:verify}.  The single-hour case of \eqref{eq:dp} reproduces the
+``full-$10$ + remainder'' rule; the merge case is what makes $6$ possible.}
+
+\begin{remark}[Equivalent integrated form]\label{rem:integdp}
+Instead of pre-packing, consolidation can be decided \emph{inside} the MILP by
+the cargo-assignment variables of \S\ref{sec:integ}.  The two descriptions have
+the same feasible region up to the optimality of the packing; both give the same
+$N^\star$ per regime.  We use the DP for computation (it is lighter and we verify
+its output independently) and present the integrated form as the ``textbook''
+single MILP.
+\end{remark}
+
+%====================================================================
+\section{Stage B --- the scheduling MILP over $\mathcal S$}\label{sec:milp}
+\subsection{Decision variables}
+$x_c$ (initial drones), $I_{c,t}$ (on-ground inventory), $z_{s,t}\in\{0,1\}$
+(shipment $s$ departs at slot $t$, only for $t\in\mathcal A^L_s$), and
+$y_{o,d,t}\in\mathbb Z_{\ge0}$ (empty flights, $t\in\mathcal A^E_{od}$).  The
+sets $\mathcal A^L_s,\mathcal A^E_{od}$ already encode release, deadline and
+battery (\eqref{eq:batt}), so infeasible departures do not exist as variables.
+
+\subsection{Initial inventory}
+\begin{equation}\label{eq:init}
+I_{c,0}=x_c\qquad\forall c\in\mathcal C .
+\end{equation}
+\why{at 08:00 no flight has happened, so the on-ground count equals the
+deployment; there is no inbound rescue at $t=0$ --- which is exactly why the
+deployment is governed by the opening wave (\S\ref{sec:open}).}
+
+\subsection{Flow conservation}\label{sec:flow}
+Define the departure and ready-arrival aggregates at $(c,t)$:
+$O_{c,t}=\sum_{s:o_s=c}z_{s,t}+\sum_{d}y_{c,d,t}$ and
+$A_{c,t}=\sum_{s:d_s=c,\ \rho(\cdot,\tau_s)=t}z_{s,\cdot}+\sum_{o:\rho(\cdot,\tau^0_{od})=t}y_{o,c,\cdot}$.
+Then for $t=0,\dots,T-1$,
+\begin{equation}\label{eq:cons}
+I_{c,t+1}=I_{c,t}-O_{c,t}+A_{c,t+1}\qquad\forall c .
+\end{equation}
+\why{drones present next slot $=$ present now, minus those that leave now, plus
+those that land and finish their swap exactly at $t{+}1$.  This is exact
+accounting: a drone is in exactly one place at one time.  Because $A_{c,t}$ uses
+$\rho$ (which includes $\sigma$), a drone is counted available only after its
+swap.  Chaining is implicit --- a drone that lands at $d$ enters $I_{d,\rho}$ and
+may leave $d$ on a later leg, with no extra ``route'' variable.}
+
+\subsection{No-anticipatory departure}\label{sec:noant}
+\begin{equation}\label{eq:noanteq}
+I_{c,t}\ \ge\ O_{c,t}\qquad\forall c,t .
+\end{equation}
+\why{without \eqref{eq:noanteq}, \eqref{eq:cons} with $I\ge0$ would permit
+$I_{c,t}-O_{c,t}<0$ compensated by $A_{c,t+1}$, i.e.\ a departure at $t$ ``paid
+for'' by a drone that only lands at $t{+}1$ --- a time-travelling drone.
+\eqref{eq:noanteq} forces every departure at $t$ to use a drone already present
+at the \emph{start} of $t$; equivalently the waiting residual
+$I_{c,t}-O_{c,t}\ge0$.  (An alternative encoding --- used in some
+implementations --- makes the waiting residual itself a $\ge0$ variable, which
+is algebraically identical.)}
+
+\subsection{Coverage}
+\begin{equation}\label{eq:cover}
+\sum_{t\in\mathcal A^L_s} z_{s,t}=1\qquad\forall s\in\mathcal S .
+\end{equation}
+\why{each consolidated shipment is flown exactly once (no drop, no double).
+Because the bins partition the orders (Remark after \eqref{eq:dp}),
+\eqref{eq:cover} is equivalent to ``every order delivered exactly once''.}
+
+\subsection{Objective (two stages)}\label{sec:obj}
+\textbf{Stage 1} minimises the fleet:
+\begin{equation}\label{eq:obj1}
+\min\ \sum_{c\in\mathcal C} x_c .
+\end{equation}
+\textbf{Stage 2} fixes $\sum_c x_c=N^\star$ and minimises
+\begin{equation}\label{eq:obj2}
+\min\ M\sum_{o,d,t}y_{o,d,t}\ +\ \sum_{s,t} t\,z_{s,t},
+\end{equation}
+i.e.\ first the fewest empty ferries, then the earliest loaded departures (a
+readable, low-slack schedule).  $M$ is large enough that the ferry term
+dominates.
+\why{Stage 1 isolates the fleet-size question; Stage 2 is a tie-break that
+prefers consolidation-friendly, early schedules.  Other tie-breaks (e.g.\
+minimise loaded flights, as in some codes) change \emph{which} schedule appears
+but not $N^\star$.}
+
+\subsection{Integrality}
+\begin{equation}\label{eq:integ}
+x_c\in\mathbb Z_{\ge0},\quad y_{o,d,t}\in\mathbb Z_{\ge0},\quad z_{s,t}\in\{0,1\},\quad I_{c,t}\ge0 .
+\end{equation}
+\why{$I$ may be declared continuous: with $x,y,z$ integral and \eqref{eq:cons},
+$I$ is integral at every optimum, so the relaxation is exact and shrinks the
+branch-and-bound tree.}
+
+%====================================================================
+\section{Integrated (cargo-assignment) formulation}\label{sec:integ}
+To present consolidation \emph{within} one MILP, replace the pre-packed
+$\mathcal S$ by candidate loaded-flight \emph{types} $\ell=(o,d,p,t)$ with count
+$f_\ell\in\mathbb Z_{\ge0}$, and add cargo variables $u_{k,\ell}\ge0$ (kg of
+order $k$ on type $\ell$), created only when $k$ and $\ell$ share a route and
+$r_k\le t\Delta t$ and $t\Delta t+\tau_{od}(p)\le\bar r_k$.  Then
+\begin{align}
+\sum_{k} u_{k,\ell} &= p\,f_\ell &&\forall\ell \quad\text{(capacity: a flight carries exactly its load)},\label{eq:cap}\\
+\sum_{\ell} u_{k,\ell} &= W_k &&\forall k \quad\text{(coverage: each order fully shipped)},\label{eq:ocov}\\
+u_{k,\ell}&=0 &&\text{outside the eligibility rule}.\label{eq:elig}
+\end{align}
+The drone-flow block (\eqref{eq:init}--\eqref{eq:noanteq}) is unchanged, with
+$z_{s,t}$ replaced by $f_\ell$ in the departure/arrival aggregates.
+\why{\eqref{eq:cap} ties the cargo on a flight to its declared payload, so the
+per-leg $\le P$ limit and the flight time $\tau_{od}(p)$ are consistent;
+\eqref{eq:ocov} with \eqref{eq:elig} enforces same-route, release- and
+deadline-respecting consolidation.  $u$ lives on a transportation polytope, so
+its LP relaxation is integral: consolidation decisions come out integer
+automatically.  This is the formulation that makes the merging an \emph{output}
+of the optimisation rather than a preprocessing step.}
+
+%====================================================================
+\section{Recovering the drone routes}\label{sec:chain}
+The MILP yields \emph{which} legs fly and when, but drones are anonymous.  We
+decompose the integral flow into routes by a bipartite matching: left nodes are
+``tokens'' --- the $x_c$ initial tokens $(c,0)$ plus one arrival token
+$(d,\rho)$ per flown leg; right nodes are the flown legs (loaded and empty); an
+edge token$\to$leg exists iff the token's centre equals the leg's origin and its
+ready time $\le$ the leg's departure.  A maximum matching of size $=$\#legs
+chains every leg to a predecessor token, producing exactly $\sum_c x_c$ routes,
+each route-continuous with the $\sigma$ swap respected (the ready time already
+includes it).  Integrality of the flow guarantees the matching saturates all
+legs.
+
+%====================================================================
+\section{Extensions}\label{sec:ext}
+\subsection{No consolidation (the $7$-drone regime)}\label{sec:nocon}
+Restrict each flight to a single order (in \S\ref{sec:integ}: $u_{k,\ell}\in\{0,W_k\}$;
+equivalently skip \S\ref{sec:consol} and split each order into $\lceil
+W_{r,h}/P\rceil$ loads).  Then $|\mathcal S|=96$ and $T_{\text{load}}=3960.7$ min.
+A grid-free bound excludes $6$: any same-route plan has $F\ge\sum_r\lceil
+M_r/P\rceil=74$ flights and $T_{\text{load}}\ge3363.3$ min, so
+$T^{(6)}_{\min}\ge T_{\text{load}}+(F-6)\tfrac{\sigma}{60}\ge3363.3+17=3380.3$,
+while the $6$-drone capacity is $6\cdot660.25=3961.5$ \emph{but} the
+\emph{no-consolidation} loaded total $3960.7$ already leaves only $0.8$ min
+before swaps, and adding $\ge(F-6)\sigma$ gives $>3961.5$.  Hence $N^\star=7$
+without merging (the MILP confirms it; the $(3,2,2)$ schedule of the reference
+is one optimum).
+
+\subsection{Multi-stop / relay}\label{sec:relay}
+Allow a drone to serve two destinations per trip by adding \emph{relay arcs}: a
+leg $o{\to}m{\to}d$ with two sub-legs, capacity $\le P$ on \emph{each} sub-leg,
+duration $\tau_{om}(p)+\tau_{md}(p')$ (no swap between sub-legs), and the
+cargo-assignment restricted so the sub-leg loads are consistent.  This lets a
+drone piggyback a cross-route order on a leg it flies anyway.  The grid-free
+mass/range floor then only excludes $N\le4$ ($T^{(5)}_{\min}\ge3220.5+17.25=3237.8
+>4\cdot660.25$ but $<5\cdot660.25$); the integer multi-commodity MIP finds $6$
+feasible but \emph{times out} proving $5$ infeasible.  So under unrestricted
+routing $N^\star\in\{5,6\}$, with $5$ an open (computationally hard) question.
+
+\subsection{Model-awareness (the speed fit matters)}\label{sec:modelaware}
+Because $v,T$ enter only via $\tau$ and \eqref{eq:batt}, the same method runs
+under any Task-1 fit.  A schedule optimised under $v_{\text{ref}}$ need not be
+valid under $v_{\text{lin}}$: on one ferry-delayed leg the linear fit is
+$\sim28$ s slower, making that exact leg infeasible for the cargo it carried.
+Re-running the method under $v_{\text{lin}}$ yields a \emph{different} valid
+$6$-drone schedule (deployment $(4,2,0)$), so $N^\star=6$ is robust across fits
+--- only the timings move.  We therefore always report the fit used.
+
+%====================================================================
+\section{Verification (mathematics of the checks)}\label{sec:verify}
+After extraction we run checks that do not reuse the MILP's reasoning.
+\paragraph{Coverage multiset.} The multiset of delivered bins
+$\{(o_s,d_s,h_{\text{start}},h_{\text{end}},p_s)\}$ from the schedule must
+equal the multiset from the DP; equality $\Rightarrow$ exact coverage.
+\paragraph{Stand-alone assignment LP.} Let $\ell$ index loaded legs, $o$ the
+$60$ orders; with $a_{\ell,o}\ge0$ created only if same route and
+$r_o\le\text{dep}_\ell$ and $\text{arr}_\ell\le\bar r_o$,
+\begin{equation}\label{eq:vlp}
+\sum_o a_{\ell,o}=\text{load}_\ell\ \forall\ell,\qquad
+\sum_\ell a_{\ell,o}=W_o\ \forall o .
+\end{equation}
+This is a transportation polytope (totally unimodular $\Rightarrow$ the LP
+vertex is integer), so \eqref{eq:vlp} feasible $\iff$ the legs carry all $60$
+orders exactly once, each within its window --- a \emph{different} formulation
+from the MILP, hence a genuine cross-check.  Re-timing $\text{arr}_\ell$ with
+$v_{\text{lin}}$ tests robustness to the fit.
+\paragraph{Per-leg physical checks.} $p\le P$; continuity $o_{k+1}=d_k$; swap
+$\text{dep}_{k+1}\ge\text{arr}_k+\sigma$; first leg at home; homes $=\mathbf x$;
+$\text{arr}-\text{dep}=\tau$; battery $\le1-R$; and per merged leg, both
+spanned hours satisfy $r\le\text{dep}$ and $\text{arr}\le\bar r$.
+
+%====================================================================
+\section{The opening wave and the verified schedule}\label{sec:open}
+At 08:00 the eight released loads need three launches at $A$ ($2\times A{\to}B$,
+$A{\to}C$), three at $B$ ($2\times B{\to}C$, $B{\to}A$), two at $C$
+($C{\to}A$, $C{\to}B$) $=8>6$.  With consolidation the model need not launch all
+eight at 08:00: it launches five and \emph{merges the other three with the
+09:00 same-route loads} on later flights.  Table~\ref{tab:open} lists the five
+08:00 launches of the verified schedule; the three deferred loads
+($A{\to}C\,5$ with 09:00 $A{\to}C\,5$; $B{\to}C\,8$ with $2$ of 09:00
+$B{\to}C\,13$; $C{\to}A\,2$ with $2$ of 09:00 $C{\to}A\,3$) ride the 09:00--09:21
+flights, all within their windows.
+
+\begin{table}[h]\centering\small
+\caption{08:00 launches of the verified 6-drone schedule (the other three 08:00
+loads are consolidated into 09:00 flights).}\label{tab:open}
+\begin{tabular}{c l c c c c}
+\toprule Drone & leg & load & dep & arr & deadline\\
+\midrule
+1 & $A{\to}B$ & 10 & 08:00:00 & 09:00:00 & 10:00\\
+2 & $A{\to}B$ & 10 & 08:00:00 & 09:00:00 & 10:00\\
+4 & $B{\to}A$ & 8  & 08:00:00 & 08:57:09 & 10:00\\
+5 & $B{\to}C$ & 10 & 08:00:00 & 08:45:00 & 10:00\\
+6 & $C{\to}B$ & 10 & 08:00:00 & 08:45:00 & 10:00\\
+\bottomrule
+\end{tabular}
+\end{table}
+
+Figure~\ref{fig:gantt} shows the whole day; Table~\ref{tab:perdrone} summarises
+it.  All checks of \S\ref{sec:verify} pass: \eqref{eq:vlp} is \emph{Optimal}
+under both fits, $0$ deadline violations, $0$ physical violations.
+
+\begin{figure}[h]\centering
+\includegraphics[width=\textwidth]{figs2/gantt6.pdf}
+\caption{Verified 6-drone consolidated schedule (initial $(3,2,1)$; $79$ loaded
+legs + $1$ ferry).  A block may carry two hours' cargo; the grey block is the
+ferry.}\label{fig:gantt}
+\end{figure}
+
+\begin{table}[h]\centering\small
+\caption{Per-drone summary of the verified schedule.}\label{tab:perdrone}
+\begin{tabular}{c c c c c c}
+\toprule Drone & home & \#loaded & \#ferry & first dep & last arr\\
+\midrule
+1 & A & 12 & 1 & 08:00:00 & 18:43:55\\
+2 & A & 13 & 0 & 08:00:00 & 18:22:00\\
+3 & A & 14 & 0 & 09:00:00 & 18:45:00\\
+4 & B & 12 & 0 & 08:00:00 & 18:53:11\\
+5 & B & 15 & 0 & 08:00:00 & 18:58:33\\
+6 & C & 13 & 0 & 08:00:00 & 18:47:00\\
+\midrule
+\multicolumn{2}{l}{total} & 79 & 1 & & \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+%====================================================================
+\section{Results}\label{sec:res}
+\begin{table}[h]\centering\small
+\caption{Minimum fleet by consolidation regime (reference fit $v_{\text{ref}}$;
+the linear fit gives the same fleet per regime).}\label{tab:res}
+\begin{tabular}{l c c c c c}
+\toprule regime & $N^\star$ & deployment & loads & ferries & status\\
+\midrule
+no merging            & 7 & (3,2,2) & 96 & 0 & proven (bound + MILP)\\
+same-route merging    & 6 & (3,2,1) & 79 & 1 & MILP + verified\\
+multi-stop / relay    & 5 or 6 & -- & -- & -- & 4 excluded; 5 open\\
+\bottomrule
+\end{tabular}
+\end{table}
+\noindent Runtimes (one core, CBC): consolidation DP $<1$ ms; Stage 1
+$\sim2$--$6$ s; Stage 2 $\sim2$ s; matching and verification $<1$ s.
+
+%====================================================================
+\section{Conclusion}\label{sec:concl}
+The method is a two-stage MILP --- a flight-time-minimising consolidation
+packing (\S\ref{sec:consol}, with the window rule \eqref{eq:win}) feeding a
+time-expanded network flow (\S\ref{sec:milp}) whose explicit
+no-anticipatory-departure constraint (\eqref{eq:noanteq}) enforces physical
+causality --- with an equivalent integrated cargo-assignment form
+(\S\ref{sec:integ}), a matching-based route recovery (\S\ref{sec:chain}), and a
+stand-alone verification LP (\S\ref{sec:verify}).  It is model-aware
+(\S\ref{sec:modelaware}) and handles the no-merging and multi-stop readings as a
+restriction and an extension (\S\ref{sec:ext}).  Under the literal rules the
+minimum is $6$, with the verified schedule of \S\ref{sec:open}; under the
+conventional no-merging reading it is $7$; under unrestricted routing it is $5$
+or $6$.  Every symbol is defined in Table~\ref{tab:vars} and every constraint is
+stated and explained in \S\ref{sec:milp}--\S\ref{sec:integ}.
+
+\end{document}

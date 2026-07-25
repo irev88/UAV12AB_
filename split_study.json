@@ -1,0 +1,35 @@
+{
+ "maxload": {
+  "T_load": 3960.72,
+  "Tmin6": 3983.22,
+  "bound_excludes6": true,
+  "Nstar": 7,
+  "six_feasible": false,
+  "nS": 96
+ },
+ "even": {
+  "T_load": 3959.12,
+  "Tmin6": 3981.62,
+  "bound_excludes6": true,
+  "Nstar": 7,
+  "six_feasible": false,
+  "nS": 96
+ },
+ "opt": {
+  "T_load": 3950.38,
+  "Tmin6": 3972.88,
+  "bound_excludes6": true,
+  "Nstar": 7,
+  "six_feasible": false,
+  "nS": 96
+ },
+ "optint": {
+  "T_load": 3950.42,
+  "Tmin6": 3972.92,
+  "bound_excludes6": true,
+  "Nstar": 7,
+  "six_feasible": false,
+  "nS": 96
+ },
+ "_Tload_maxload": 3960.7167
+}

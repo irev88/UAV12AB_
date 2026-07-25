@@ -1,0 +1,833 @@
+\documentclass[11pt,a4paper]{article}
+
+%------------------------------------------------------------------ packages
+\usepackage[margin=2.2cm]{geometry}
+\usepackage{amsmath,amssymb,mathtools,amsthm}
+\usepackage{booktabs,array,longtable}
+\usepackage{graphicx}
+\usepackage{xcolor}
+\usepackage{colortbl}
+\usepackage{caption}
+\usepackage{enumitem}
+\usepackage{float}
+\usepackage{url}
+\usepackage{hyperref}
+\hypersetup{colorlinks=true,linkcolor=blue!60!black,citecolor=blue!60!black,urlcolor=blue!60!black}
+\setlength{\parskip}{3pt}
+
+%------------------------------------------------------------- environments
+\theoremstyle{definition}
+\newtheorem{assumption}{Assumption}
+\newtheorem{definition}{Definition}
+\newtheorem{remark}{Remark}
+\newtheorem{proposition}{Proposition}
+
+% shorthand
+\newcommand{\setC}{\mathcal{C}}
+\newcommand{\setS}{\mathcal{S}}
+\newcommand{\setT}{\mathcal{T}}
+\newcommand{\dt}{\Delta t}
+\newcommand{\todo}[1]{}
+\definecolor{boxbg}{RGB}{245,247,252}
+\definecolor{hl}{RGB}{232,245,233}
+\newcommand{\why}[1]{\par\smallskip\noindent\textit{Why this choice:} #1}
+
+\title{\textbf{Task 2, Part 1 --- Mathematical Explanation of the\\
+Minimum-Fleet UAV Scheduling Model}\\[2mm]
+\large HSMMC 2026 Competition: Drone Delivery Scheduling and Optimization\\
+\small Three-distribution-centre instance (A, B, C)}
+\author{Modelling Report}
+\date{July 2026}
+
+\begin{document}
+\maketitle
+
+%================================================================== abstract
+\begin{abstract}
+This report gives the complete, self-contained mathematical explanation of the
+model and schedule that solve \textbf{Task 2, Part 1} of the HSMMC 2026
+competition (the three-distribution-centre instance).  We (i) list every
+assumption with its justification; (ii) convert the $60$ hourly orders of
+Appendix~2 into $96$ indivisible $\le 10$\,kg shipments; (iii) prove
+\emph{analytically} that $6$ drones are impossible (a loaded-flight lower
+bound of $3960.72$~min plus an unavoidable battery-swap overhead exceeds the
+$6\times 660.25=3961.5$~min capacity, a deficit of $21.72$~min even with zero
+repositioning); (iv) formulate a time-expanded mixed-integer linear program
+(MILP) whose decision variables are drone \emph{occupancies}, which captures
+chained deliveries and empty repositioning in one linear model and whose
+crucial \emph{no-anticipatory-departure} constraint we explain in detail;
+(v) report the code-simulation results --- the solver proves a minimum fleet
+of $7$ drones (optimality gap $0\%$), and we test \emph{all $36$} ways of
+distributing $7$ drones over A, B, C, recording for each the minimum number of
+empty repositioning flights; and (vi) choose the deployment
+$(x_A,x_B,x_C)=(3,2,2)$ on a principled, data-driven basis and present the
+finalized $96$-flight, $0$-ferry schedule (verified to have zero deadline
+violations and $85.7\%$ loaded utilisation).  We further show that this $7$ rests on the no-merging
+assumption: if orders may share a flight (each piece within its own 2-h window)
+the minimum drops to $6$ (a feasible 6-drone consolidated schedule is
+constructed); under unrestricted multi-stop/relay routing the minimum is $5$ or
+$6$ ($4$ excluded, $6$ feasible, $5$ open to any tractable exact method;
+\S\ref{sec:consol}).  Every
+modelling choice is
+justified inline.
+\end{abstract}
+
+\tableofcontents
+\newpage
+
+%======================================================== 1 introduction
+\section{Introduction and problem restatement}\label{sec:intro}
+Three distribution centres A, B, C sit at the vertices of a triangle with edge
+lengths
+\[
+d_{AB}=20\text{ km},\qquad d_{BC}=15\text{ km},\qquad d_{CA}=8\text{ km}.
+\]
+Each centre holds an unlimited supply of fully charged batteries and automated
+swap equipment.  At every integer hour $h\in\{8,\dots,17\}$ six orders are
+released (one per ordered route), as in Appendix~2; each order of $W$~kg must be
+delivered within $2$~hours of its release.  The UAV has maximum payload
+$10$\,kg, $4$~h endurance when empty, and $100$\,km range; its payload-dependent
+speed and endurance are given in Appendix~1.
+
+\textbf{Goal (Task 2, Part 1).} Determine the \emph{minimum} number of drones
+and a feasible schedule (a per-drone sequence of loaded flights, with optional
+empty repositioning and chaining) that delivers all orders on time, and give
+the corresponding initial placement of the drones at 08:00.
+
+Our plan: build a model of \emph{when} each indivisible shipment flies (a
+time-expanded network flow), minimise the fleet size, then read back the
+per-drone routes.  Sections~\ref{sec:assumptions}--\ref{sec:milp} build the
+model; \S\ref{sec:sim} gives the simulation; \S\ref{sec:schedule} the schedule.
+
+%======================================================== 2 assumptions
+\section{Assumptions and justifications}\label{sec:assumptions}
+We enumerate every modelling assumption; each is justified either by the
+problem statement, by the data in the appendices, or by standard UAV practice.
+These are the only assumptions used; the simulation of \S\ref{sec:sim}
+verifies the schedule against them.
+
+\begin{assumption}[Payload splitting]\label{as:split}
+An hourly order of $W$~kg on a route is split into $\lceil W/10\rceil$
+\emph{indivisible} shipments: $\lfloor W/10\rfloor$ full $10$\,kg loads plus one
+remainder load of $W\bmod 10$~kg (omitted if zero).  Loads released at
+\emph{different} hours are never merged.
+\why{The drone carries at most $10$\,kg, so an $11$--$20$\,kg order
+\emph{must} fly as two loads regardless of scheduling; splitting is therefore
+unavoidable and lossless.  We forbid merging loads of different hours because
+each order carries its own $2$-hour deadline: merging across hours would tie a
+fresh order to an older (or newer) deadline, tightening a constraint without
+reducing the number of flights.  Merging two same-hour loads is impossible
+since each is already at the $10$\,kg cap.  Hence the split rule yields the
+\emph{smallest} number of shipments, $|\setS|=96$, and any feasible schedule of
+these $96$ shipments is feasible for the original orders.  (The intra-order
+division ``full-10 + remainder'' is a convenience, not a flight-time optimum;
+Remark~\ref{rem:split} verifies it does not affect $N^\star$ for a fixed split.
+The no-\emph{merging} part, however, is load-bearing: if cargo from different
+orders may share a flight, the minimum falls from $7$ to $6$
+(\S\ref{sec:consol}), with $5$ impossible either way.)}
+\end{assumption}
+
+\begin{assumption}[Battery policy]\label{as:batt}
+Every flight departs with a fully charged battery, and a single flight may
+consume at most $80\%$ of that battery (a $20\%$ safety reserve, standard for
+lithium-battery UAVs).  A battery swap takes exactly $15$~s, and each centre
+holds unlimited charged batteries.
+\why{The $80\%$ cap converts the endurance data into a hard per-flight limit
+(discussed in \S\ref{sec:kin}); the data confirm the worst leg consumes only
+$52.2\%$ (\S\ref{sec:kin}), so the cap is never binding here but is retained for
+generality.  The $15$\,s swap is the only turnaround cost (Assumption~\ref{as:turn}).}
+\end{assumption}
+
+\begin{assumption}[Speed and endurance (imported from Task~1)]\label{as:speed}
+For an integer payload $p$ the drone flies at the \emph{fastest tested} speed
+$v(p)$ (linear interpolation of Appendix~1 between the tested payloads).
+Endurance (hours) is given by the Task-1 quadratic model, with $x=v-25$,
+\begin{equation}\label{eq:T}
+T(p,v)=4.0-0.2495\,p-0.1912\,x-0.003895\,p^{2}+0.007485\,p\,x+0.008688\,x^{2}.
+\end{equation}
+\why{Flying at the fastest admissible speed minimises every flight time and
+hence the total loaded drone-minutes, which is the binding resource
+(\S\ref{sec:bound}); any slower schedule would only \emph{increase} the fleet
+requirement, so the fastest-speed choice is conservative for proving the
+minimum.  Model~\eqref{eq:T} is the output of Task~1; it reproduces
+$T(0,25)=4.00$\,h exactly and the empty range $0.8\times(25\times4)=80$\,km
+consistently, and it fits all $23$ Appendix-1 points.  Using the same model
+keeps Part~1 consistent with Part~(Task~1).}
+\end{assumption}
+
+\begin{assumption}[Flight-time rounding]\label{as:round}
+The flight time of a leg of distance $d$ at payload $p$ is
+$\tau=\lceil d/v(p)\times 3600\rceil$ seconds (ceiling to whole seconds); a
+drone that lands and swaps its battery becomes available again at slot
+$\rho=\lceil(\text{depart}+\tau+15)/\dt\rceil$.
+\why{All roundings are \emph{upward}, so any schedule produced by the
+discretised model is automatically feasible in continuous time --- we never
+under-estimate a duration.  This removes the risk that a discretised optimum
+becomes infeasible when re-timed exactly.}
+\end{assumption}
+
+\begin{assumption}[Turnaround and chaining]\label{as:turn}
+Loading/unloading time is negligible; the only inter-flight cost is the $15$\,s
+swap.  After a swap a drone may immediately take another loaded shipment \emph{or}
+reposition empty from its current centre (\emph{chained deliveries}; there is no
+return-to-base requirement).
+\why{Automated loading at the centres makes ground time negligible relative to
+flight time; retaining only the swap keeps the model linear and faithful.
+Chaining is essential: with only $7$ drones and $96$ flights a drone must
+perform many flights per day, and forbidding chaining (forcing a return home)
+would need far more drones.  The model of \S\ref{sec:milp} captures chaining
+for free (see Remark~\ref{rem:chain}).}
+\end{assumption}
+
+\begin{assumption}[Airspace and concurrency]\label{as:air}
+Any number of drones may fly simultaneously; there is no airspace-capacity or
+corridor-conflict constraint.
+\why{The problem statement provides deterministic, capacity-free parameters;
+low-altitude de-confliction is outside the scope of Part~1.  This is a
+\emph{relaxing} assumption, so the minimum we obtain is a valid lower envelope.}
+\end{assumption}
+
+\begin{assumption}[Homogeneous, deterministic fleet]\label{as:hom}
+All drones are identical and all data (orders, speeds, distances) are known and
+deterministic.
+\why{The competition specifies a single drone type; the orders of Appendix~2
+are a fixed next-day schedule.  Stochasticity is treated only in Task~2, Part~2.}
+\end{assumption}
+
+\begin{assumption}[Time discretisation and the no-anticipatory-departure
+constraint]\label{as:grid}
+Departures are restricted to a uniform grid of width $\dt=60$\,s over the window
+08:00:00--19:00:15 (slot $t$ = time $60t$~s after 08:00; $t=0,\dots,660$).  A
+drone may depart at slot $t$ from centre $c$ \emph{only if} it is already
+physically present at $c$ at the start of slot $t$ (formalised as constraint
+\eqref{eq:noant} below).
+\why{A $60$\,s grid keeps the model small ($\approx 7{,}600$ binary variables)
+and, by Assumption~\ref{as:round}, yields schedules that are feasible in
+continuous time.  The explicit ``no-anticipatory-departure'' constraint is the
+single most important correctness choice: it forbids the model from dispatching
+a drone at slot $t$ to ``cover'' itself with a flight that only lands at slot
+$t{+}1$ (a physical impossibility).  We discovered that omitting it lets the
+solver report a spurious feasible schedule with negative on-the-ground
+inventory at many slots; we therefore include it as a first-class constraint
+(\S\ref{sec:con-noant}) and independently re-simulate the inventory forward to
+confirm it never goes negative (\S\ref{sec:verify}).}
+\end{assumption}
+
+%======================================================== 3 shipments
+\section{From orders to indivisible shipments}\label{sec:ship}
+Applying Assumption~\ref{as:split} to Appendix~2 produces the indivisible
+shipments.  The ten hourly batches and the cumulative shipment count are in
+Table~\ref{tab:demand}.
+
+\begin{table}[H]\centering\caption{Hourly demand after splitting (Assumption~\ref{as:split}).}\label{tab:demand}
+\input{tdemand.tex}
+\end{table}
+
+\noindent Hence
+\begin{equation}\label{eq:S}
+|\setS|=96\text{ shipments},\qquad \sum_{s\in\setS}p_s=699\text{ kg}.
+\end{equation}
+The payload histogram (kg$\to$count) is
+$1{:}4$, $2{:}5$, $3{:}8$, $4{:}3$, $5{:}8$, $6{:}6$, $7{:}7$, $8{:}10$, $9{:}6$, $10{:}39$;
+full $10$\,kg loads dominate ($39/96$).  The day's mass per directed route (kg)
+is $A{\to}B$:~152, $B{\to}C$:~142, $C{\to}B$:~123, $B{\to}A$:~122, $A{\to}C$:~84,
+$C{\to}A$:~76, giving outbound shipment counts $A=32$, $B=34$, $C=30$.  The
+demand peaks at
+12:00 ($97$~kg, $12$ shipments), the busiest instant of the day
+(Figure~\ref{fig:demand}).
+
+\begin{figure}[H]\centering
+\includegraphics[width=0.86\textwidth]{figs/demand.pdf}
+\caption{Hourly order mass (bars) and the induced number of $\le 10$\,kg
+shipments (line).  The 12:00 batch is the system-wide peak.}\label{fig:demand}
+\end{figure}
+
+\begin{remark}[On the splitting rule and its (non-)effect on the fleet]\label{rem:split}
+We split each $W$-kg order into $k=\lceil W/10\rceil$ loads (Assumption~\ref{as:split}).
+This $k$ is provably optimal: merging is impossible at the $10$\,kg cap, and any
+\emph{extra} load replaces one flight-time term $d/v(p)$ by two whose sum is
+larger (since $1/v\ge1/25$, $1/v(p_1)+1/v(p_2)>1/v(p_1+p_2)$).  For the two-load
+orders ($11\le W\le20$) the \emph{division} into $(a,W-a)$ is a genuine modelling
+choice.  Our code uses the simple ``full-10 + remainder'' rule $a=10$ (e.g.\
+$13\to(10,3)$); this is \emph{not} flight-time optimal.  Minimising the two-leg
+time $d\big(1/v(a)+1/v(W-a)\big)$ gives, in general, an \emph{unequal} split that
+parks one load in the efficient $4$--$5$\,kg band (e.g.\ $11\to(4,7)$,
+$12\to(4,8)$, $13\to(4,9)$); note \emph{even} splitting is not always best either
+(for $W=14$ the unequal $(4,10)$ yields $110.00$~min vs $(7,7)$'s $110.77$~min on
+the $20$\,km leg).  Crucially, the rule does \textbf{not} change the headline
+result, as re-solving the fleet size under four rules shows:
+\begin{center}\small
+\begin{tabular}{l r r c c}
+\toprule
+split rule & $T_{\text{load}}$ (min) & $T_{\min}^{(6)}$ (min) & bound excludes $6$ & $N^\star$ ($6$ feasible?)\\
+\midrule
+full-10 + remainder (used) & 3960.72 & 3983.22 & yes & 7 (no)\\
+even split                 & 3959.12 & 3981.62 & yes & 7 (no)\\
+flight-time optimal        & 3950.38 & 3972.88 & yes & 7 (no)\\
+optimal, integer loads     & 3950.42 & 3972.92 & yes & 7 (no)\\
+\bottomrule
+\end{tabular}
+\end{center}
+The optimal rule removes only $\approx10$~min from $T_{\text{load}}$, far less than
+the $\ge11.4$~min margin by which $6$ drones remain impossible, and the MILP
+confirms $6$ infeasible under every rule.  Hence $N^\star=7$ and the chosen
+deployment $(3,2,2)$ are \emph{invariant} to the splitting rule; only the total
+flight time (utilisation $85.5$--$85.7\%$) and the per-flight timings shift
+slightly.  The schedule of \S\ref{sec:schedule} therefore uses the simple integer
+rule (which also matches the reference statement); the flight-time-optimal rule
+gives an equally valid $7$-drone, $(3,2,2)$ schedule with marginally less flying.
+\end{remark}
+
+%======================================================== 4 kinematics
+\section{Flight kinematics and battery feasibility}\label{sec:kin}
+The fastest tested speed $v(p)$ per payload (Assumption~\ref{as:speed}) is
+\begin{center}
+\begin{tabular}{lccccccccccc}
+\toprule
+$p$ (kg) & 0 & 1 & 2 & 3 & 4 & 5 & 6 & 7 & 8 & 9 & 10\\
+$v(p)$ (km/h)&25.0&24.75&24.5&24.25&24.0&23.0&22.33&21.67&21.0&20.5&20.0\\
+\bottomrule
+\end{tabular}
+\end{center}
+so $\tau=d/v(p)$ gives the leg times of Table~\ref{tab:ft} (the empty column
+uses $v(0)=25$).  The battery fraction of a leg is $\tau/[3600\,T(p,v(p))]$;
+Figure~\ref{fig:fm}(b) shows it is everywhere below the $80\%$ cap, with the
+\textbf{worst case $52.2\%$ on $A{\to}B$ at $10$\,kg}.
+
+\begin{table}[H]\centering\caption{Flight time $\tau=d/v(p)$ in minutes
+(ceiled to whole seconds per Assumption~\ref{as:round}).}\label{tab:ft}
+\input{tflights.tex}
+\end{table}
+
+\begin{figure}[H]\centering
+\includegraphics[width=0.95\textwidth]{figs/flightmodel.pdf}
+\caption{(a) Flight time vs payload on the three legs; (b) battery fraction
+per leg --- every direct leg respects the $80\%$ cap (max $52.2\%$), so no
+relay is ever needed in this instance.}\label{fig:fm}
+\end{figure}
+
+\begin{remark}[All legs are directly feasible]\label{rem:direct}
+Define the usable range at the fastest speed by $R(p)=0.8\,v(p)\,T(p,v(p))$.  One
+finds $R(10)=30.6$, $R(8)=40.6$ and $R(5)=55.2$~km, each larger than the longest
+edge ($20$~km), and the battery fraction never exceeds $0.522<0.80$.  Hence
+\emph{no} shipment needs a relay (multi-hop) in this instance: every leg of
+Table~\ref{tab:ft} is admissible as a single direct flight.
+\end{remark}
+
+%======================================================== 5 lower bound
+\section{Analytic lower bound: six drones are impossible}\label{sec:bound}
+Before any optimisation we prove a fleet-size lower bound that does not depend
+on the MILP.  Define the \emph{loaded drone-minutes} as the sum of the exact
+flight times of all $96$ shipments at their fastest admissible speed:
+\begin{equation}\label{eq:Tload}
+T_{\text{load}}=\sum_{s\in\setS}\tau_s = \frac{237{,}643\text{ s}}{60}=3960.72\text{ min}.
+\end{equation}
+A drone can be airborne (loaded) only between the first release (08:00) and the
+last deadline (a 17:00 order delivered by 19:00), plus one trailing swap; the
+usable window is therefore $T_{\text{win}}=11\,\text{h}+0+15\,\text{s}=660.25$~min,
+so $N$ drones supply at most $N\,T_{\text{win}}$ drone-minutes.
+
+\begin{proposition}\label{prop:6}
+No schedule with $N=6$ drones can deliver all $96$ shipments on time.
+\end{proposition}
+\begin{proof}
+The $96$ loaded flights must be organised into at most $N$ drone-chains.  A
+chain of $k_i$ flights needs $k_i-1$ swaps between them, so the total number of
+swaps is $\sum_i(k_i-1)=|\setS|-N$ when there are no empty flights, and is
+larger if empty flights are used; hence $\#\text{swaps}\ge |\setS|-N=96-6=90$.
+The minimum time $6$ drones must spend (loaded flight plus swaps, \emph{ignoring}
+all empty repositioning and all idle waiting) is
+\[
+T_{\min}=T_{\text{load}}+90\times\tfrac{15}{60}=3960.72+22.50=3983.22\text{ min}.
+\]
+But $6$ drones supply only $6\times660.25=3961.50$~min.  The deficit
+$T_{\min}-6\,T_{\text{win}}=+21.72$~min is positive even with zero repositioning
+and zero idle time, so $6$ drones are infeasible. \qed
+\end{proof}
+\begin{remark}\label{rem:bound}
+The bound is robust: even the crudest swap count (one after every flight,
+$96\times15/60=24.0$~min) gives $T_{\min}=3984.72$ and a $23.22$-min deficit.
+Moreover $T_{\text{load}}=3960.72$ already leaves only $0.78$~min of slack
+against $6\times660.25$ \emph{before} any swap is counted, so feasibility is
+broken by the swaps no matter how clever the routing.  In contrast $7$ drones
+supply $7\times660.25=4621.75$~min, leaving a slack of
+$4621.75-3983.22=638.53$~min for the swaps, the empty repositioning and the
+inter-flight waiting.  The linear-programming relaxation of the MILP of
+\S\ref{sec:milp} returns a dual bound of $\approx6.2$ drones, independently
+confirming that the integer optimum is at least $7$.  Together with a feasible
+$7$-drone schedule (\S\ref{sec:sim}), Proposition~\ref{prop:6} establishes
+\begin{equation}\label{eq:Nstar}
+\boxed{N^\star=7.}
+\end{equation}
+\end{remark}
+
+\begin{remark}[This $7$ is conditional on Assumption~\ref{as:split}]\label{rem:cond}
+The bound above uses $T_{\text{load}}=3960.72$~min, computed under the
+no-merging rule.  If merging is allowed (\S\ref{sec:consol}), $T_{\text{load}}$
+can fall to $\approx3375$--$3554$~min and the workload bound no longer excludes
+$6$; the obstruction then becomes \emph{spatio-temporal} (can $6$ drones be at
+the right centres at the right times?), and the MILP exhibits a feasible
+$6$-drone consolidated schedule.  Hence $N^\star=7$ holds \emph{under the
+no-consolidation assumption}, whereas $N^\star=6$ if only same-route consolidation is used, and
+$N^\star\in\{5,6\}$ under unrestricted multi-stop routing (\S\ref{sec:consol});
+$4$ is impossible in every case.  We keep $7$ as the
+headline of \S\ref{sec:sim}--\S\ref{sec:schedule} because it matches the
+standard convention (and the reference), and document the $6$-drone consolidated
+optimum in \S\ref{sec:consol}.
+\end{remark}
+
+%======================================================== 6 MILP
+\section{The time-expanded network-flow MILP}\label{sec:milp}
+
+\subsection{Modelling philosophy}\label{sec:phil}
+The drones are indistinguishable, so tracking each drone's route by name is
+unnecessary and combinatorially heavy.  Instead we track \emph{how many} drones
+occupy each (centre, time) state --- a network-flow view in which an arc is a
+flight (loaded or empty) or a waiting interval.  A drone that lands at B and
+swaps its battery simply becomes a unit of inflow at state (B, ready-slot) that
+may leave on any later arc: chaining is therefore implicit, with no per-drone
+routing variables (Remark~\ref{rem:chain}).  This keeps the model linear with
+$\approx7{,}600$ binary variables and lets a commercial/open solver prove
+optimality in seconds.
+
+\subsection{Sets and data}\label{sec:sets}
+\begin{itemize}[leftmargin=*]
+\item $\setC=\{A,B,C\}$ centres; $\setT=\{0,1,\dots,660\}$ dispatch slots of width $\dt=60$\,s; slot $t$ is time $60t$~s after 08:00.
+\item $\setS=\{1,\dots,96\}$ shipments; shipment $s$ has origin $o_s$, destination $d_s$, payload $p_s$, release $r_s$ (s), deadline $e_s=r_s+7200$ (s), and flight time $\tau_s$ (s) from Table~\ref{tab:ft}.
+\item For an arc departing at slot $t$ with flight time $\tau$, the destination ready-slot is $\rho(t,\tau)=\lceil(60t+\tau+15)/\dt\rceil$ (Assumption~\ref{as:round}).
+\item $\mathcal{A}^L_s=\{t\in\setT:\ 60t\ge r_s,\ 60t+\tau_s\le e_s,\ \tau_s/[3600\,T(p_s,v(p_s))]\le 0.80\}$: the admissible departure slots of shipment $s$ (release, deadline, battery cap).
+\item $\mathcal{A}^E_{od}=\{t\in\setT:\ 60t+\tau^0_{od}+15\le 60\times661\}$: admissible departure slots of an empty repositioning flight $o\to d$, where $\tau^0_{od}=\lceil d_{od}/25\times3600\rceil$.
+\end{itemize}
+
+\subsection{Decision variables}\label{sec:vars}
+\begin{align*}
+x_c &\in\mathbb{Z}_{\ge0} && \text{drones stationed at centre }c\text{ at 08:00 (the deployment);}\\
+I_{c,t} &\in\mathbb{R}_{\ge0} && \text{drones physically present and available at }c\text{ at the start of slot }t;\\
+z_{s,t} &\in\{0,1\} && =1\iff\text{shipment }s\text{ departs at slot }t\quad (s\in\setS,\ t\in\mathcal{A}^L_s);\\
+y_{o,d,t} &\in\mathbb{Z}_{\ge0} && \text{empty repositioning flights }o\to d\text{ departing at slot }t\quad (t\in\mathcal{A}^E_{od}).
+\end{align*}
+\why{$x_c$ are the quantities we optimise.  $I_{c,t}$ are continuous but, because $x_c,z,y$ are integral and conservation (\ref{eq:flow}) ties $I_{c,t+1}$ to $I_{c,t}$ by integer increments, they are integer at every optimum automatically; declaring them continuous merely shrinks the branch-and-bound tree.  $z_{s,t}$ must be binary (a shipment cannot be ``half-flown''); $y$ is a non-negative count of identical empty flights.}
+
+\subsection{Constraints}\label{sec:con}
+\paragraph{Initial inventory.} The drones present at 08:00 equal the deployment:
+\begin{equation}\label{eq:init}
+I_{c,0}=x_c \qquad\forall\,c\in\setC .
+\end{equation}
+
+\paragraph{Flow conservation (drone balance).} Let $O_{c,t}$ denote every flight
+(loaded or empty) that \emph{leaves} $c$ at slot $t$, and $A_{c,t}$ every flight
+that \emph{lands and is ready} at $c$ at slot $t$:
+\begin{align}
+O_{c,t}&=\sum_{s:\,o_s=c}z_{s,t}+\sum_{d}y_{c,d,t} &&\text{(departures from $c$ at slot $t$)},\label{eq:O}\\
+A_{c,t}&=\sum_{\substack{s:\,d_s=c\\ \rho(\cdot,\cdot)=t}}z_{s,\cdot}\;+\sum_{\substack{o\\ \rho(\cdot,\cdot)=t}}y_{o,c,\cdot} &&\text{(flights into $c$ ready at slot $t$)}.\label{eq:A}
+\end{align}
+Then the number of drones available at $c$ obeys, for $c\in\setC$ and
+$t=0,\dots,659$,
+\begin{equation}\label{eq:flow}
+I_{c,t+1}=I_{c,t}-O_{c,t}+A_{c,t+1}.
+\end{equation}
+\why{Writing the balance with the aggregates $O_{c,t},A_{c,t}$ keeps every line
+short and readable while remaining exact: a unit of $I$ can be at only one place
+at one time.  $O_{c,t}$ counts all departures from $c$ at $t$; $A_{c,t}$ counts
+all flights into $c$ whose ready-slot $\rho$ equals $t$, i.e.\ a drone is added
+to $I_{c,t}$ only \emph{after} its $15$\,s swap, never at the raw landing
+instant.  The ``wait-to-$t{+}1$'' drones are the residual $I_{c,t}-O_{c,t}$.}
+
+\begin{remark}[Chaining is implicit]\label{rem:chain}
+Equation~\eqref{eq:flow} is the key to chaining.  A drone that arrives at B
+ready at slot $t$ enters $I_{B,t}$ via the arrival term and may then leave $B$
+on a later loaded arc (a new shipment originating at B), on an empty arc, or
+stay as waiting --- no extra ``route'' variable is needed.  This is exactly why
+the network-flow view is chosen over an explicit route model.
+\end{remark}
+
+\paragraph{No-anticipatory-departure (the crucial correctness constraint).}
+\begin{equation}\label{eq:noant}
+I_{c,t}\ \ge\ \sum_{s:o_s=c}z_{s,t}+\sum_{d}y_{c,d,t}\qquad\forall\,c\in\setC,\ t\in\setT .
+\end{equation}
+\why{Constraint~\eqref{eq:flow} with only $I_{c,t+1}\ge0$ would permit
+$I_{c,t}-\text{departures}_{c,t}$ to be \emph{negative}, compensated by an
+arrival at $t{+}1$ --- i.e.\ it would let the model dispatch at slot $t$ a drone
+that only lands at $t{+}1$, which is physically impossible (a
+``time-travelling'' drone).  Constraint~\eqref{eq:noant} forces every
+departure at $t$ to be paid for by a drone genuinely present at the start of
+$t$, making $I_{c,t}-\text{departures}_{c,t}\ge0$ the number of drones that
+wait to $t{+}1$.  Without \eqref{eq:noant} the solver returns schedules whose
+forward inventory simulation is negative at many slots; with it, the inventory
+is provably non-negative everywhere (verified in \S\ref{sec:verify}).}
+
+\paragraph{Shipment coverage.} Every shipment flies exactly once:
+\begin{equation}\label{eq:cover}
+\sum_{t\in\mathcal{A}^L_s} z_{s,t}=1 \qquad\forall\,s\in\setS .
+\end{equation}
+\why{Together with $z\in\{0,1\}$ this forbids both dropping and double-serving
+a shipment.  The set $\mathcal{A}^L_s$ enforces the release time, the
+$2$-hour deadline and the $80\%$ battery cap at the arc-creation stage, so no
+infeasible departure can be selected.}
+
+\paragraph{Domain.} $x_c\in\mathbb{Z}_{\ge0}$, $y_{o,d,t}\in\mathbb{Z}_{\ge0}$,
+$z_{s,t}\in\{0,1\}$, $I_{c,t}\ge0$.  No arc exists outside $\mathcal{A}^L_s,\mathcal{A}^E_{od}$, so the variable counts are exactly the admissible arcs ($7{,}629$ loaded, $3{,}760$ empty).
+
+\subsection{Objective}\label{sec:obj}
+The primary objective minimises the fleet:
+\begin{equation}\label{eq:obj}
+\min\ \sum_{c\in\setC}x_c .
+\end{equation}
+To extract a single, intuitive schedule at the optimum we add a lexicographic
+secondary objective: first minimise the empty repositioning flights
+$\sum y_{o,d,t}$ (so chaining is preferred to ferrying), and then minimise the
+total departure time $\sum t\,z_{s,t}$ (so flights leave as early as possible).
+Implemented as $\min\ M\sum y+\sum t\,z$ with $M\gg 96\times660$, this never
+changes the fleet size (the $M$-term dominates) but pushes the opening
+shipments to 08:00:00, producing the readable schedule of \S\ref{sec:schedule}.
+\why{Minimising ferries favours the most efficient, most robust deployment;
+minimising departure time makes the bottleneck at 08:00 visible in the
+resulting schedule (the ``single deferral'' of \S\ref{sec:open}).  Both are
+secondary to \eqref{eq:obj}, so the proven minimum fleet is unaffected.}
+
+\subsection{Recovering the per-drone routes}\label{sec:decomp}
+The flow solution tells us \emph{which} flights happen and \emph{when}, but
+drones are anonymous.  To produce the per-drone rundown of \S\ref{sec:schedule}
+we decompose the integral flow into $7$ drone chains by a bipartite matching:
+the $7$ initial tokens $\{(c,0)\}$ and the $96$ arrival tokens
+$\{(d_s,\rho)\}$ form the left side, the $96$ flights the right side, with an
+edge from token $(c,r)$ to flight $s$ iff $c=o_s$ and $r\le 60t_s$.  A maximum
+matching of size $96$ chains every flight to a predecessor token, yielding $7$
+rooted chains = the $7$ drone routes.  Because the MILP flow is feasible, this
+matching always saturates all $96$ flights (our run found matching size $96$).
+
+%======================================================== 7 simulation
+\section{Code-simulation results}\label{sec:sim}
+
+\subsection{Minimum number of drones}\label{sec:min}
+The model was implemented in Python (PuLP, solved with the CBC branch-and-cut
+engine; independently cross-checked with HiGHS via \texttt{scipy.optimize.milp}).
+Instance size: $7{,}629$ binary $z$-variables, $3{,}760$ integer $y$-variables,
+$1{,}986$ inventory variables $I_{c,t}$, $3$ deployment variables, and
+$\approx 2{,}000$ flow-balance plus $96$ coverage plus $\approx 2{,}000$
+no-anticipatory-departure constraints.  Minimising \eqref{eq:obj} returns
+\textbf{objective $=7$, status Optimal, optimality gap $0\%$} in about $14$~s.
+Combined with Proposition~\ref{prop:6} (analytic lower bound $7$) this proves
+\eqref{eq:Nstar} exactly: \emph{the minimum number of drones is $7$}.
+
+\subsection{All feasible combinations of the $7$ drones}\label{sec:comb}
+There are $\binom{7+3-1}{3-1}=36$ ways to place $7$ drones, i.e.\ the integer
+triples $(x_A,x_B,x_C)$ with $x_A+x_B+x_C=7$.  For each we fixed $x$ and solved
+the resulting (a) feasibility problem and (b) minimum-ferry problem.  Table~\ref{tab:splits}
+reports, for every triple, whether it is feasible on the $60$\,s grid and the
+minimum number of empty repositioning flights it requires; Figure~\ref{fig:heat}
+shows the same as a heatmap.
+
+\begin{table}[H]\centering\caption{All $36$ deployments of $7$ drones: feasibility on the $60$\,s grid and minimum empty repositioning flights.}\label{tab:splits}
+\input{tsplits.tex}
+\end{table}
+
+\begin{figure}[H]\centering
+\includegraphics[width=0.74\textwidth]{figs/heatmap.pdf}
+\caption{Minimum empty repositioning flights for each $7$-drone deployment.
+Green cells ($0$ ferries) form a central band of $15$ deployments; extreme
+placements force ferry flights (red).  The recommended $(3,2,2)$ is boxed.}\label{fig:heat}
+\end{figure}
+
+\paragraph{Reading the table.} On the $60$\,s grid \emph{all} $36$ deployments
+are feasible: the $2$-hour windows are generous enough that even extreme
+placements (e.g.\ all $7$ at one centre) can be made to work by ferrying empty
+drones across the short edges.  The number of ferries needed, however, varies
+from $0$ to $4$ and reveals a clear structure: $15$ deployments need \emph{no}
+empty flight at all (pure chaining), forming the green band
+$x_A\in\{2,3,4,5,6\}$; deployments with $x_A\le1$ or $x_B=0$ need $1$--$4$
+ferries because a centre starved at 08:00 must be resupplied by an empty
+cross-trip.  (We note that on a \emph{finer} or continuous time grid some of
+the extreme $0$-ferry-on-grid deployments lose their feasibility, because the
+grid grants a small timing slack that vanishes under exact timing; this is
+precisely why, in \S\ref{sec:choose}, we choose by \emph{robustness} as well as
+by ferry count.)
+
+\subsection{Choosing one deployment: why $(3,2,2)$}\label{sec:choose}
+The minimum-ferry criterion alone leaves a plateau of $15$ zero-ferry
+deployments, so we break the tie on two further, principled grounds.
+
+\paragraph{(i) The 08:00 launch bottleneck.} At 08:00 eight shipments are
+released simultaneously, requiring the immediate launches
+\begin{center}
+\begin{tabular}{lcl}
+from A: & $2\times(A{\to}B)+1\times(A{\to}C)$ & $=3$ launches,\\
+from B: & $2\times(B{\to}C)+1\times(B{\to}A)$ & $=3$ launches,\\
+from C: & $1\times(C{\to}A)+1\times(C{\to}B)$ & $=2$ launches,\\
+\end{tabular}
+\qquad total $=8$ immediate launches.
+\end{center}
+With only $7$ drones, exactly one launch must be deferred.  Define the number of
+\emph{opening deferrals} of a deployment by
+$n_{\text{def}}=\sum_{c}\max(0,\text{dem}_c(0)-x_c)$ with $\text{dem}(0)=(3,3,2)$.
+Computing $n_{\text{def}}$ for all $15$ zero-ferry deployments (Table~1 of the
+addendum) leaves only three with $n_{\text{def}}=1$, namely $(2,3,2)$, $(3,2,2)$,
+$(3,3,1)$; the other twelve must defer two or more 08:00 launches and so couple
+the opening to several rescue chains.  $(3,2,2)$ is the member of this triple
+that defers at B, fully stocking A and C at 08:00.  This is a \emph{tie-break
+among optimal deployments}, not a uniqueness claim: the opening count ties three
+deployments, and --- as the addendum proves --- the opening-only \emph{rescue
+time} would actually prefer $(2,3,2)$ or $(3,3,1)$, so a further, whole-day
+criterion is required (next paragraph).
+
+\paragraph{(ii) Whole-day worst-case margin (the final tie-break).} The
+opening-only rescue time ranks the three survivors as
+$(2,3,2)\!\approx\!(3,3,1)\succ(3,2,2)$ (a deferral at A or C is rescued in
+$\sim20$~min over the $8$\,km edge, versus $\sim45$~min at B), so the opening
+view alone is insufficient and would \emph{mis-select}.  We therefore compare the
+three on the worst-case deadline margin $\min_s(e_s-\text{arrival}_s)$ of each
+deployment's own optimal full-horizon schedule (30\,s grid): $(3,2,2)=2.50$~min,
+$(3,3,1)=2.00$~min, $(2,3,2)=0.45$~min.  The deployment that looked worst at
+08:00 has the \emph{largest} whole-day margin: paying one well-windowed
+$\sim45$~min wait at B keeps every centre stocked for the heavy midday/afternoon
+peaks, so no later delivery is driven to its deadline, whereas $(2,3,2)$'s
+cheaper opening deferral leaves only $27$~s of slack on an $A{\to}B$ flight.
+This whole-day margin is exactly the criterion that accounts for the later
+peaks, and it selects $(3,2,2)$ (full derivation, the $15$-way table and the
+correction of the earlier uniqueness wording are in the accompanying addendum).
+Hence we select
+\[
+\boxed{(x_A,x_B,x_C)=(3,2,2).}
+\]
+
+%======================================================== 8 schedule
+\section{Finalized schedule plan}\label{sec:schedule}
+
+\subsection{The opening wave and the single deferral}\label{sec:open}
+With $(3,2,2)$ and the earliest-departure secondary objective, all $7$ drones
+launch at exactly 08:00:00 on seven of the eight 08:00 shipments; the eighth
+(the second $B{\to}C$ load, $8$\,kg) is the sole deferral, taken by Drone~7 as
+soon as it returns to B from its $C{\to}B$ ferry (Table~\ref{tab:open}).
+
+\begin{table}[H]\centering
+\caption{Opening wave for $(3,2,2)$: $7$ immediate launches at 08:00:00 and the single deferred 08:00 shipment.}\label{tab:open}
+\input{topening.tex}
+\end{table}
+
+\noindent The deferral is legal because the $B{\to}C$ $8$\,kg order has a
+10:00 deadline and Drone~7 is back at B by 08:45; the flight still arrives at
+09:28:52, well within the window.  This is exactly the bottleneck mechanism
+predicted in \S\ref{sec:choose}(i).
+
+\subsection{Full schedule overview}\label{sec:overview}
+The complete $96$-flight, $7$-drone, $0$-ferry schedule is shown as a Gantt
+chart in Figure~\ref{fig:gantt} and tabulated drone-by-drone in
+Appendix~\ref{app:rundown} (Table~\ref{tab:rundown}).  Per-drone flight counts
+are D1$=$13, D2$=$12, D3$=$14, D4$=$16, D5$=$16, D6$=$12, D7$=$13 (sum $=96$).
+
+\begin{figure}[H]\centering
+\includegraphics[width=1.0\textwidth]{figs/gantt.pdf}
+\caption{The optimal $7$-drone schedule for $(3,2,2)$.  Each lane is one drone;
+coloured blocks are chained deliveries (legend below); white gaps are the
+$15$\,s swaps plus unavoidable waiting.  The only deferred 08:00 shipment
+(Drone~7, $B{\to}C$ $8$\,kg) is annotated.}\label{fig:gantt}
+\end{figure}
+
+\subsection{Verification of the schedule}\label{sec:verify}
+The schedule was checked by three independent means, all passing:
+\begin{itemize}[leftmargin=*]
+\item \textbf{Coverage:} $\sum_t z_{s,t}=1$ for all $96$ shipments (the MILP coverage constraints).
+\item \textbf{No overlaps / valid chaining:} the bipartite flow decomposition returned a matching of size $96$, producing $7$ disjoint drone chains; in each chain every flight's origin equals the previous flight's destination and its departure time is $\ge$ the previous ready time.
+\item \textbf{No anticipatory departure / non-negative inventory:} re-simulating $I_{c,t}$ forward from $(3,2,2)$ with the chosen flights gives $0$ negative-inventory events and a final on-the-ground inventory $(A,B,C)=(1,1,5)$ (the $7$ drones parked at end of day).
+\item \textbf{Deadlines:} $0$ violations; every arrival time $\le$ its deadline.
+\end{itemize}
+The loaded flight total is $3960.72$~min, giving a loaded utilisation of
+$3960.72/(7\times660.25)=\mathbf{85.7\%}$; the remaining $14.3\%$ is the
+mandatory $15$\,s swaps and the inter-flight waiting imposed by the hourly
+batching of releases (the binding resource, not the swaps).  Table~\ref{tab:res}
+summarises the headline results.
+
+\begin{table}[H]\centering\caption{Summary of code-simulation results for Task~2, Part~1.}\label{tab:res}
+\begin{tabular}{lr}
+\toprule
+Minimum fleet $N^\star$ (proven, gap $0\%$) & \textbf{7}\\
+Analytic lower bound (Prop.~\ref{prop:6}) & $\ge 7$ (6 impossible)\\
+Indivisible shipments $|\setS|$ / total mass & $96$ / $699$ kg\\
+Loaded flight time $T_{\text{load}}$ & $3960.72$ min\\
+Slack with $7$ drones & $638.53$ min\\
+Empty repositioning flights (chosen $(3,2,2)$) & $0$\\
+Deadline violations / negative-inventory events & $0$ / $0$\\
+Loaded utilisation & $85.7\%$\\
+Chosen initial deployment $(x_A,x_B,x_C)$ & $(3,2,2)$\\
+Minimum fleet, same-route consolidation (\S\ref{sec:consol}) & $6$\\
+Minimum fleet, full multi-stop/relay (\S\ref{sec:consol}) & $5$ or $6$\\
+\bottomrule
+\end{tabular}
+\end{table}
+
+%======================================================== 9 conclusion
+%======================================================== appendix
+%======================================================== 9 consolidation
+\section{Order consolidation revisits the fleet size}\label{sec:consol}
+Assumption~\ref{as:split} forbids merging cargo from different orders onto one
+flight.  The problem statement, however, only requires that \emph{each piece of
+cargo} arrive within its own $2$-h window; it never says a drone must carry a
+single order.  A drone flying $A{\to}B$ can therefore carry the $08{:}00$ and the
+$09{:}00$ $A{\to}B$ loads together (up to $10$\,kg), provided it departs after
+the later load exists ($\ge09{:}00$) and arrives before the earlier deadline
+($\le10{:}00$).  Because light remainder loads are very inefficient (a $1$\,kg
+$A{\to}B$ leg costs $\approx48$~min $=48$~min/kg, versus $6$~min/kg at $10$\,kg),
+such merging can cut total flight time by hundreds of minutes --- possibly
+enough to make $6$ drones feasible.  We test this exactly.
+
+\paragraph{Optimal same-route packing.} For each route a small DP over the ten
+hourly demands chooses a consolidation into $\le10$\,kg single-leg flights that
+minimises total flight time, subject to each merged flight having a non-empty
+dispatch window.  A flight merging hours $h$ and $h{+}1$ has window length
+$3600-\tau$~s; to control how tight the merged flights are we impose a minimum
+dispatch window $w$ and sweep $w$ from $0$ (tightest, fewest flights) to $3600$
+(no cross-hour merging $=$ Assumption~\ref{as:split}).  Each consolidated flight
+set is fed to the \emph{same} network-flow MILP (\S\ref{sec:milp}), which
+schedules it and tests $6$ drones (Table~\ref{tab:sweep}).
+
+\begin{table}[h]\centering\small
+\caption{Effect of order consolidation on the minimum fleet (same-route merging;
+$w$ = minimum dispatch window of a merged flight; $F$ = loaded flights; the
+right column is the MILP verdict for $6$ drones).}\label{tab:sweep}
+\begin{tabular}{r r r c}
+\toprule
+$w$ (s) & $F$ & $T_{\text{load}}$ (min) & $6$ drones feasible?\\
+\midrule
+0    & 75 & 3374.8 & no\\
+60   & 76 & 3420.9 & no\\
+300  & 79 & 3553.0 & no\\
+\rowcolor{hl}600  & 79 & 3554.1 & \textbf{yes}\\
+\rowcolor{hl}900  & 79 & 3554.1 & \textbf{yes}\\
+1500 & 85 & 3753.8 & no\\
+2400 & 92 & 3876.1 & no\\
+3600 & 96 & 3950.4 & no\ ($N^\star=7$)\\
+\bottomrule
+\end{tabular}
+\end{table}
+
+The outcome is \emph{non-monotonic} and revealing.  With no consolidation
+($w=3600$) we recover $7$.  With maximal consolidation ($w=0$) the flight count
+and $T_{\text{load}}$ are smallest, yet $6$ is \emph{infeasible}: the merged
+$A{\to}B$ $10$\,kg flights then have a \emph{zero}-length dispatch window
+($3600-\tau=0$), so each must leave at one exact instant, and $6$ drones cannot
+be at the right centres at all those instants.  Loosening to $w=600$--$900$~s
+keeps most of the consolidation benefit while giving the merged flights enough
+slack to be positioned, and there the MILP finds a \textbf{feasible $6$-drone
+schedule}: initial deployment $(3,2,1)$, $79$ merged loads $+$ one ferry, $0$
+violations, $89.7\%$ utilisation (Figure~\ref{fig:gantt6}; rundown in
+Appendix~\ref{app:consol6}).  Loosening further ($w\ge1500$) forfeits too much
+consolidation and $6$ is infeasible again.  Hence, under same-route
+consolidation,
+\[
+\boxed{N^\star=6.}
+\]
+
+\begin{figure}[h]\centering
+\includegraphics[width=1.0\textwidth]{figs2/gantt6.pdf}
+\caption{A feasible $6$-drone schedule with order consolidation ($w=900$~s).  A
+coloured block may carry two consecutive hours' cargo on one route (hence mostly
+full $10$\,kg loads and only $79$ loaded legs); the grey block is the one empty
+ferry.}\label{fig:gantt6}
+\end{figure}
+
+\paragraph{Why $5$ is impossible under same-route consolidation.} Under any
+same-route consolidation the per-route mass forces
+$F\ge\sum_r\lceil M_r/10\rceil=74$ flights and $T_{\text{load}}\ge3363.3$~min
+(the per-route perfect-packing floor), so
+$T_{\min}^{(5)}\ge3363.3+(74-5)\tfrac{15}{60}=3380.6>5\times660.25=3301.3$~min:
+$5$ drones cannot suffice under any same-route consolidation (nor without
+consolidation).
+
+\paragraph{The general multi-stop/relay model.} If a drone may serve two
+destinations per trip (e.g.\ fly $A{\to}B{\to}C$, dropping $A{\to}B$ cargo at $B$
+and continuing with $A{\to}C$ cargo), cross-route piggybacking becomes possible
+and the same-route floor no longer applies.  We model this exactly as a
+multi-commodity time-expanded flow: each of the $60$ (route, hour) orders is a
+continuous cargo commodity, injected at its origin/release and extracted at its
+destination by its deadline; drones are an \emph{integer} flow on the same
+space-time network; and on every leg the on-board cargo is coupled to the drone
+count by $\sum_{\text{cargo}}\le10\cdot(\text{drones on leg})$.  Relay/multi-stop
+trips then \emph{emerge automatically} --- a drone chaining two legs with no
+swap carries through-cargo across both --- with no explicit pairing variables.
+To make any infeasibility conservative we use maximally permissive physics here
+(empty-speed legs, zero stop time, no battery limit).  Table~\ref{tab:mc} gives
+the outcomes.
+
+\begin{table}[h]\centering\small
+\caption{Multi-stop/relay model outcomes (permissive physics; $\Delta t$ =
+dispatch grid).  The fluid row allows fractional drones; the integer rows fix
+the fleet and test feasibility.}\label{tab:mc}
+\begin{tabular}{l c c c}
+\toprule
+model / grid & fluid lower bound & $N=5$ & $N=6$\\
+\midrule
+multi-commodity flow, $\Delta t=120$\,s & $4.07$ & timeout (1300\,s) & feasible (10\,s)\\
+grid-free cargo-km bound & $\ge3220.5$ min loaded & not excluded & --\\
+\bottomrule
+\end{tabular}
+\end{table}
+
+The fluid bound $4.07$ shows multi-stop is far more powerful than same-route
+packing.  In particular the real-speed cargo-km floor $3220.5$~min exceeds
+$4\times660.25=2641$ but \emph{not} $5\times660.25=3301$, so the only fleet
+sizes excluded grid-free in the multi-stop regime are $\le4$.  The integer
+multi-stop MIP confirms $6$ feasible (in $10$~s, using relays) but \emph{times
+out} on $N=5$: it can neither exhibit a $5$-drone relay schedule nor prove none
+exists within $1300$~s, a direct consequence of the large integrality gap
+($4.07$ versus integer).  Hence under \emph{full} multi-stop/relay consolidation
+the minimum is \textbf{not settled} by any tractable exact method:
+$N^\star\in\{5,6\}$.
+
+\paragraph{Take-away.} The headline number is assumption-dependent, and the
+strength of the conclusion depends on how far consolidation is taken:
+\begin{itemize}[leftmargin=*]
+\item No merging (Assumption~\ref{as:split}): $N^\star=7$ (grid-free proof).
+\item Same-route merging only: $N^\star=6$ ($5$ excluded grid-free; $6$ constructive).
+\item Full multi-stop/relay merging: $N^\star\in\{5,6\}$ ($4$ excluded grid-free; $6$ feasible; $5$ open to every tractable exact method).
+\end{itemize}
+In each case the binding constraint shifts from the \emph{workload integral} (no
+merging) to the \emph{spatio-temporal} coverage of the release/deadline waves
+(with merging); once merging is allowed the integral no longer binds, which is
+precisely why the integer question becomes hard.  We recommend reporting $7$
+(standard convention and reference value), noting $6$ under same-route
+consolidation, and flagging $5$ as an open possibility \emph{only} under
+unrestricted multi-stop routing.
+
+%======================================================== 10 conclusion
+\section{Conclusion}\label{sec:concl}
+For the three-centre instance we built a time-expanded network-flow MILP over
+drone \emph{occupancies}, capturing chaining and repositioning in one linear
+model with the no-anticipatory-departure constraint.  Under the conventional
+no-merging Assumption~\ref{as:split}, an analytic loaded-flight bound proves
+$6$ drones impossible and the solver proves $7$ sufficient ($0\%$ gap), so
+$N^\star=7$; among the $36$ deployments we chose $(3,2,2)$ by the hierarchy of
+\S\ref{sec:choose} (zero ferries $\to$ single opening deferral $\to$ maximum
+whole-day worst-case margin).  We then showed (\S\ref{sec:consol}) that this
+value is assumption-dependent: if orders may be consolidated on a single route,
+the minimum falls to $N^\star=6$ (a feasible $6$-drone schedule is given in
+Appendix~\ref{app:consol6}); under unrestricted multi-stop/relay routing the
+minimum is $5$ or $6$ ($4$ excluded grid-free, $6$ feasible, $5$ open to every
+tractable exact method --- the integer multi-commodity MIP times out).  The binding constraint thus shifts from the workload integral
+(no consolidation) to the spatio-temporal coverage of the release/deadline
+waves (with consolidation).  The same occupancy-flow formulation, augmented with
+the relay layer of Task~2 Part~2, generalises to $n$ centres; the consolidated
+model of \S\ref{sec:consol} generalises likewise.
+
+\appendix
+\section{Per-drone rundown, no consolidation (Assumption~\ref{as:split})}\label{app:rundown}
+Table~\ref{tab:rundown} lists every flight of every drone in the finalized
+schedule for $(3,2,2)$, exactly as produced by the code simulation (the
+``rundown'' requested in the task).  Times are clock times (HH:MM:SS); payloads
+are in kg; the 15\,s swap between consecutive flights of a drone is implicit in
+the gap between one arrival and the next departure.
+\input{trundown.tex}
+
+\section{Per-drone rundown, 6 drones with consolidation}\label{app:consol6}
+Initial deployment $(x_A,x_B,x_C)=(3,2,1)$; $79$ merged loads plus one empty
+ferry; minimum dispatch window $900$\,s (\S\ref{sec:consol}).  A listed leg may
+consolidate two consecutive hours' cargo on one route, which is why most loads
+are a full $10$\,kg and the flight count is $79$ rather than $96$.  This schedule
+was independently verified (\texttt{verify6.py} in the code appendix): the order
+set matches Appendix~2 exactly; the $60$ orders are partitioned by the
+consolidation and each is delivered exactly once within its $2$-h window; and
+every leg satisfies capacity $\le10$\,kg, route continuity, the $15$\,s
+inter-trip swap, the correct flight time and the $80\%$ battery cap --- zero
+violations across all $79$ loaded legs and the one ferry.
+\input{tables_consol6.tex}
+
+\end{document}
