@@ -1,0 +1,251 @@
+\documentclass[11pt,a4paper]{article}
+\usepackage[margin=2.2cm]{geometry}
+\usepackage{amsmath,amssymb,amsthm,booktabs,array,graphicx,xcolor,colortbl,caption,enumitem,hyperref}
+\hypersetup{colorlinks=true,linkcolor=blue!60!black,citecolor=blue!60!black,urlcolor=blue!60!black}
+\theoremstyle{definition}\newtheorem{remark}{Remark}\newtheorem{claim}{Claim}
+\newcommand{\setC}{\mathcal{C}}
+\definecolor{hl}{RGB}{232,245,233}
+\setlength{\parskip}{3pt}
+
+\title{\textbf{Addendum to Task 2, Part 1}\\[1mm]\large Why the 08:00 wave governs the \emph{deployment}, why later peaks do not,\\
+and why $(3,2,2)$ is chosen among the tied zero-ferry deployments}
+\author{Supplementary note to \texttt{report.tex}}
+\date{July 2026}
+\begin{document}
+\maketitle
+
+\begin{abstract}
+This note answers two objections to the main report: (i) ``you only looked at the
+08:00 bottleneck --- what about the later peaks?'' and (ii) ``the heatmap shows
+fourteen other deployments with zero empty repositioning flights --- why
+$(3,2,2)$?''  Both are answered with computed evidence.  The key is to separate
+two different decisions --- the \emph{fleet size} and the \emph{initial
+deployment} --- which are governed by different quantities.  The fleet size is
+set by the \emph{whole-day workload integral} (the later peaks enter here, not as
+isolated instant constraints); the initial deployment is constrained directly
+only at $t=0$, because that is the unique instant at which no inbound drone yet
+exists.  For the deployment we show that the zero-ferry criterion ties
+\emph{fifteen} deployments, that an opening-only tie-break ties \emph{three} and
+would in fact \emph{mis-select} $(3,2,2)$, and that the correct tie-break --- the
+\emph{whole-day worst-case deadline margin} of each deployment's own optimal
+schedule --- is exactly the criterion that ``considers the later bottlenecks''
+and uniquely selects $(3,2,2)$ (margin $2.50$~min vs $2.00$ and a fragile
+$0.45$~min).  We also retract the main report's over-strong uniqueness wording
+and replace it with this hierarchy.
+\end{abstract}
+
+\section{Two different questions}\label{sec:two}
+The objections mix two quantities that the model treats differently.
+\begin{itemize}[leftmargin=*]
+\item \textbf{Fleet size $N$} (how many drones exist).  This is a \emph{global,
+whole-horizon} quantity.  Every peak hour contributes to it through the total
+loaded work, but no single hour equals it.
+\item \textbf{Initial deployment $x=(x_A,x_B,x_C)$} (where the $N$ drones stand at
+08:00).  This is a \emph{boundary condition} of the time-expanded flow.  It only
+fixes the per-centre drone counts at $t=0$; at every later instant the
+per-centre counts are whatever the schedule (the $z,y$ variables) has moved
+there.
+\end{itemize}
+Conflating them is the source of the confusion: later peaks bear on $N$ (via the
+integral) and on the \emph{schedule}, but they do not pin $x$, because $x$ is
+``spent'' at 08:00.
+
+\section{Why later peaks do not size the fleet}\label{sec:fleet}
+The minimum fleet follows from the loaded-work integral over the \emph{entire}
+day, not from any one hour:
+\[
+T_{\text{load}}=\sum_{s\in\mathcal S}\tau_s=3960.72\text{ min},\quad
+T_{\min}=T_{\text{load}}+90\cdot\tfrac{15}{60}=3983.22\text{ min}.
+\]
+The busiest hours (12:00, 15:00, 16:00) are already inside this sum.  To see how a
+peak loads the fleet \emph{within} its window, take the 12:00 batch: its $12$
+shipments carry $\approx493$ loaded drone-minutes that must be flown inside the
+2-h window $[12{:}00,14{:}00]$, i.e.\ $493/120\approx4.1$ drone-equivalents on
+average --- so at least $5$ drones are engaged on that batch at its busiest
+sub-instants, while the other $2$ clear stragglers from the 11:00 batch.  The
+peak is therefore heavy, but it is a \emph{within-window scheduling} load that
+the $7$-drone fleet absorbs; it never demands an $8^{\text{th}}$ drone at any
+instant.  Figure~\ref{fig:peak} confirms this: at the peaks more shipments are
+\emph{released} than $7$ drones can carry at once (red bars exceed $7$), so the
+schedule staggers them across the window; the blue bars (peak drones airborne)
+touch $7$ at the busiest instants of every hour --- i.e.\ the fleet is
+\emph{fully utilised, never exceeded}.  That full utilisation ($85.7\%$) is
+precisely the signature of the workload integral binding, not of any
+instantaneous over-demand.
+
+\begin{figure}[h]\centering
+\includegraphics[width=0.92\textwidth]{../../assets/figures/figs2/peaksinair.pdf}
+\caption{Released shipments vs peak drones airborne, per hour.}\label{fig:peak}
+\end{figure}
+
+\begin{remark}[What \emph{would} make a later peak size the fleet]
+If some hour released so much work that even perfect staggering over its 2-h
+window needed $>7$ drone-equivalents (i.e.\ its batch integral exceeded
+$7\times120=840$ loaded-min), then that hour, not the daily total, would set $N$.
+The largest batch integral here is the 12:00 one at $\approx493<840$, so no hour
+is the binding constraint; the daily integral is.  This is the correct sense in
+which ``later peaks are considered'' for the fleet size.
+\end{remark}
+
+\section{Why the deployment is set at $t=0$ and not later}\label{sec:t0}
+At $t=0$ (08:00:00) \emph{no flight has happened}, so no inbound drone exists;
+the per-centre availability equals the decision variable exactly,
+$\text{avail}_c(0)=x_c$.  The 08:00 orders need $3+3+2=8$ immediate launches
+(A: $2{\times}A{\to}B+A{\to}C$; B: $2{\times}B{\to}C+B{\to}A$; C: $C{\to}A+C{\to}B$),
+so $8$ launches must be served by $7$ drones: one is deferred, and \emph{which
+centre absorbs the deferral is exactly the content of $x$}.  This is the unique
+instant where demand-without-rescue meets the deployment.
+
+At any $h>8$ the situation is structurally different: by then drones have had
+time to relocate, so $\text{avail}_c(h)$ is the outcome of earlier decisions, not
+a free parameter.  The schedule can therefore \emph{pre-position} drones to meet
+the 12:00/15:00/16:00 bursts regardless of $x$ --- provided $N$ is large enough
+and the timing permits.  We verified this directly: the full-horizon MILP
+(enforcing every hour's release and deadline simultaneously) is feasible for
+\emph{all} $36$ deployments on the 60\,s grid and for the tied set on the 30\,s
+grid (\S\ref{sec:tie}).  Hence no later peak \emph{rules out} a deployment on
+these grids; later peaks constrain the schedule, while $x$ is determined by the
+opening.  (The opening matters for $x$ not because it is the busiest hour --- it
+isn't --- but because it is the only hour with no rescue available.)
+
+\section{The fifteen-way tie and the opening-deferral filter}\label{sec:tie}
+Zero empty repositioning flights is necessary for efficiency but \textbf{not
+sufficient} to choose $x$: $15$ deployments achieve it (the green band of the
+heatmap).  Table~\ref{tab:tie1} ranks them by a second, structural criterion ---
+the number $n_{\text{def}}$ of 08:00 launches that the deployment cannot start
+immediately, $n_{\text{def}}=\sum_c\max(0,\text{dem}_c(0)-x_c)$ with
+$\text{dem}(0)=(3,3,2)$ --- together with the centre(s) deferred and the
+opening-only rescue time (soonest an \emph{opening} loaded inbound reaches that
+centre: $A\!\approx\!20$, $C\!\approx\!21$, $B\!\approx\!45$~min).
+
+\begin{table}[h]\centering\small
+\caption{The $15$ zero-ferry deployments.  $\checkmark\checkmark$ = feasible on both the 60\,s and 30\,s grids.  The three with a single opening deferral (bold) survive to the next tie-break; $(3,2,2)$ is shaded.}\label{tab:tie1}
+\begin{tabular}{c c c c c}
+\toprule
+deployment & $n_{\text{def}}$ & deferred at & opening rescue (min) & feasible\\
+\midrule
+(2,1,4)&3&A,B&20,\,45&\checkmark\checkmark\\
+(2,2,3)&2&A,B&20,\,45&\checkmark\checkmark\\
+\textbf{(2,3,2)}&\textbf{1}&A&20&\checkmark\checkmark\\
+(2,4,1)&2&A,C&20,\,21&\checkmark\checkmark\\
+(2,5,0)&3&A,C&20,\,21&\checkmark\checkmark\\
+(3,1,3)&2&B&45&\checkmark\checkmark\\
+\rowcolor{hl}\textbf{(3,2,2)}&\textbf{1}&B&45&\checkmark\checkmark\\
+\textbf{(3,3,1)}&\textbf{1}&C&21&\checkmark\checkmark\\
+(3,4,0)&2&C&21&\checkmark\checkmark\\
+(4,1,2)&2&B&45&\checkmark\checkmark\\
+(4,2,1)&2&B,C&45,\,21&\checkmark\checkmark\\
+(4,3,0)&2&C&21&\checkmark\checkmark\\
+(5,1,1)&3&B,C&45,\,21&\checkmark\checkmark\\
+(5,2,0)&3&B,C&45,\,21&\checkmark\checkmark\\
+(6,1,0)&4&B,C&45,\,21&\checkmark\checkmark\\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\noindent The opening-deferral count collapses $15\to3$: only
+$\{(2,3,2),(3,2,2),(3,3,1)\}$ defer a \emph{single} 08:00 launch; every other
+zero-ferry deployment defers $\ge2$, coupling the opening to two rescue chains
+and leaving less slack for the rest of the day.  This is the first legitimate
+tie-break, and it already answers part of the heatmap objection: $12$ of the $15$
+green cells are eliminated because they need multiple opening deferrals.
+
+\section{Why the opening-only view \emph{mis-selects}}\label{sec:trap}
+Among the three survivors, the opening-only rescue time (Table~\ref{tab:tie1},
+column 4) ranks them as $(2,3,2)\!\approx\!(3,3,1)\succ(3,2,2)$, because a
+deferral at A or C is rescued in $\sim20$~min over the short 8\,km edge, whereas
+$(3,2,2)$'s deferral at B waits $\sim45$~min (B's only fast opening inbound is the
+loaded $C{\to}B$).  \textbf{So if one looked only at 08:00, one would reject
+$(3,2,2)$ in favour of $(2,3,2)$ or $(3,3,1)$} --- exactly the trap the
+objection points at.  The opening view is therefore insufficient, and we must
+bring in the whole day.
+
+\section{The whole-day tie-break that selects $(3,2,2)$}\label{sec:margin}
+For each of the three we solve the full-horizon MILP (30\,s grid, secondary
+objective = earliest departures, so each is judged on its own best schedule) and
+record the \emph{worst-case deadline margin} $\min_s(e_s-\text{arrival}_s)$ over
+all $96$ shipments, i.e.\ the slack of the single tightest delivery of the day.
+This is precisely a measure of how the \emph{entire} schedule --- including the
+later peaks --- sits relative to its deadlines.  Table~\ref{tab:tie2} gives the
+result.
+
+\begin{table}[h]\centering
+\caption{Whole-day robustness of the three tied single-deferral deployments
+(each judged on its own optimal schedule, 30\,s grid).  The opening-only
+criterion and the whole-day criterion rank them \emph{oppositely}
+(Figure~\ref{fig:inv}).}\label{tab:tie2}
+\begin{tabular}{c c c c l}
+\toprule
+deployment & opening rescue (min) & worst whole-day margin (min) & tightest leg & verdict\\
+\midrule
+(2,3,2)&20&\textcolor{red}{0.45}&$A{\to}B$, 9\,kg&fragile\\
+(3,3,1)&21&2.00&$A{\to}B$, 10\,kg&runner-up\\
+\rowcolor{hl}\textbf{(3,2,2)}&45&\textbf{2.50}&$B{\to}C$, 10\,kg&\textbf{chosen}\\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{figure}[h]\centering
+\includegraphics[width=0.95\textwidth]{../../assets/figures/figs2/inversion.pdf}
+\caption{The inversion.  Panel (a): the opening-only rescue delay, on which
+$(3,2,2)$ looks worst.  Panel (b): the whole-day worst-case margin, on which
+$(3,2,2)$ is best and $(2,3,2)$ is in the fragile zone ($<0.5$~min).}\label{fig:inv}
+\end{figure}
+
+The deployment that looked \emph{worst} at 08:00 has the \emph{largest}
+worst-case margin over the full day.  Intuitively, $(3,2,2)$ pays a one-off
+$\sim45$~min wait on a single, generously-windowed 08:00 shipment at B, and in
+return it keeps every centre well-stocked for the heavy mid-day and afternoon
+batches, so no later delivery is ever driven close to its deadline.  By contrast
+$(2,3,2)$'s cheaper opening deferral leaves its global schedule with only
+$0.45$~min ($27$~s) of slack on an $A{\to}B$ 9\,kg flight --- so tight that a
+finer time grid or any small perturbation would push it past the deadline.  We
+deliberately do \emph{not} use a 15\,s grid as an oracle here: the per-event
+ceiling rounding accumulates over a $13$--$16$-flight chain (up to
+$\sim15\text{ s}\times$chain length), so a 15\,s solve can declare a
+continuous-feasible deployment infeasible for an artefactual reason.  The
+worst-case margin at 30\,s is a cleaner robustness signal, and on it
+$(3,2,2)$ wins.
+
+\begin{claim}
+Among the deployments that tie on fleet size ($7$), on empty repositioning
+($0$) and on opening-deferral count ($1$), $(3,2,2)$ uniquely maximises the
+whole-day worst-case deadline margin ($2.50$~min).  It is therefore the most
+robust to timing jitter when the \emph{entire} day --- in particular the later
+peaks --- is taken into account.
+\end{claim}
+
+\section{On optimality multiplicity and a correction}\label{sec:corr}
+We state plainly what the computations show: the MILP has \emph{multiple optimal
+deployments}.  All $15$ zero-ferry deployments are optimal in the sense
+``$7$ drones, $0$ ferries, feasible,'' and the three single-deferral ones are
+further tied on the opening count.  Selecting one optimal deployment is
+legitimate; the report's job is to give a feasible optimal schedule together
+with a sound rationale, not to prove the chosen $x$ is the only optimum.
+
+Accordingly we \textbf{correct} the wording of \S7.4 of \texttt{report.tex}: the
+statement that $(3,2,2)$ is the ``unique zero-ferry deployment that fully covers
+A and C'' is too strong (it is unique only within the opening-count tie-break,
+and even there $(2,3,2),(3,3,1)$ tie it).  The accurate rationale is the
+three-level hierarchy established above:
+\begin{enumerate}[leftmargin=*]
+\item zero empty ferries ($15$ deployments);
+\item a single opening deferral ($3$ deployments);
+\item maximum whole-day worst-case deadline margin ($(3,2,2)$ alone).
+\end{enumerate}
+Level~3 is exactly the ``consider the later bottlenecks'' criterion the
+objection asked for, and it is what finally singles out $(3,2,2)$.  The other
+fourteen green cells fail at level~1 ($12$ of them need no ferry but multiple
+opening deferrals) or are not robust at level~3 (the remaining two single
+deferrals, $(2,3,2)$ and $(3,3,1)$, have smaller worst-case margins, with
+$(2,3,2)$ fragile).
+
+\paragraph{Summary.} Later peaks are not ignored: they enter the fleet size
+through the daily workload integral (\S\ref{sec:fleet}), and they enter the
+deployment choice through the whole-day worst-case margin (\S\ref{sec:margin}),
+which is the very quantity that prefers $(3,2,2)$.  The 08:00 wave is special
+only in that it is the unique instant with no inbound rescue, which is why it
+governs the opening count (level~2) --- not because it is the busiest hour, and
+not as the sole determinant of $x$.
+
+\end{document}
